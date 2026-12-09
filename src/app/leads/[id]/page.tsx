@@ -1,10 +1,109 @@
-import { PageHeader, EmptyState } from "@/components/ui/primitives";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { PageHeader, Button, Badge } from "@/components/ui/primitives";
+import { ProfileFields } from "@/components/leads/profile";
+import { Select, Disclosure } from "@/components/leads/fields";
+import { People, Engagement, FollowUp } from "@/components/leads/engagement";
+import {
+  Sponsorship,
+  Deliverables,
+  Meetings,
+  Tasks,
+} from "@/components/leads/work";
+import { Timeline } from "@/components/leads/timeline";
+import { getLeadDetail } from "@/lib/queries/leads";
+import {
+  LEAD_KIND_LABELS,
+  PRIORITY_LABELS,
+  STAGE_LABELS,
+  stagesFor,
+  type LeadKind,
+  type Priority,
+} from "@/lib/domain/constants";
+import { archiveLead, setStage, updateLead } from "./actions";
 
-export default function Page() {
+export default async function Page({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  if (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id))) notFound();
+  const detail = getLeadDetail(Number(id));
+  if (!detail) notFound();
+  const { lead: l, members } = detail,
+    kind = l.kind as LeadKind;
+  const owner = members.find((m) => m.id === l.ownerId)?.name ?? "Atanmamış";
   return (
     <>
-      <PageHeader title="leads/[id]" />
-      <EmptyState>Yapım aşamasında.</EmptyState>
+      <Link
+        className="mb-3 inline-block text-sm opacity-70 hover:underline"
+        href="/leads"
+      >
+        ← Tüm kayıtlar
+      </Link>
+      <PageHeader
+        title={l.name}
+        subtitle={[l.company, l.title].filter(Boolean).join(" · ")}
+      />
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <Link href={"/pipeline/" + kind}>
+          <Badge tone="violet">{LEAD_KIND_LABELS[kind]}</Badge>
+        </Link>
+        <Badge>{owner}</Badge>
+        <Badge tone={l.priority === "high" ? "amber" : "neutral"}>
+          {PRIORITY_LABELS[l.priority as Priority]} öncelik
+        </Badge>
+        {l.archived && <Badge tone="amber">Arşivde</Badge>}
+        {l.tags.map((t) => (
+          <Badge key={t}>#{t}</Badge>
+        ))}
+      </div>
+      <div className="mb-5 space-y-3">
+        <form
+          action={setStage.bind(null, l.id)}
+          className="flex items-end gap-2"
+        >
+          <Select
+            name="stage"
+            label="Aşama"
+            defaultValue={l.stage}
+            options={Object.fromEntries(
+              stagesFor(kind).map((s) => [s, STAGE_LABELS[s]]),
+            )}
+          />
+          <Button variant="secondary">Aşamayı güncelle</Button>
+        </form>
+        {l.notes && <p className="whitespace-pre-line text-sm">{l.notes}</p>}
+        <Disclosure title="Kaydı düzenle">
+          <form action={updateLead.bind(null, l.id)} className="space-y-3">
+            <ProfileFields lead={l} members={members} />
+            <Button>Değişiklikleri kaydet</Button>
+          </form>
+          <form
+            action={archiveLead.bind(null, l.id, !l.archived)}
+            className="mt-3"
+          >
+            <Button variant="secondary">
+              {l.archived ? "Arşivden çıkar" : "Kaydı arşivle"}
+            </Button>
+          </form>
+        </Disclosure>
+      </div>
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="min-w-0 space-y-4">
+          <Engagement detail={detail} />
+          <People detail={detail} />
+          {kind === "sponsor" && <Sponsorship detail={detail} />}
+          <Deliverables detail={detail} />
+          <Meetings detail={detail} />
+          <Tasks detail={detail} />
+        </div>
+        <div className="min-w-0 space-y-4">
+          <FollowUp detail={detail} />
+          <Timeline detail={detail} />
+        </div>
+      </div>
     </>
   );
 }
