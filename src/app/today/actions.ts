@@ -1,7 +1,7 @@
 "use server";
 import { requireAuth } from "@/lib/auth/require";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -44,7 +44,8 @@ export async function completeDeliverable(formData: FormData) {
 export async function closeMeeting(formData: FormData) {
   await requireAuth();
   const { id, status } = idSchema.extend({ status: z.enum(["done", "cancelled", "no_show"]) }).parse(Object.fromEntries(formData));
-  const meeting = db.update(meetings).set({ status }).where(eq(meetings.id, id)).returning().get();
+  // Only a planned meeting can be closed, so a stale tab cannot overwrite a recorded result.
+  const meeting = db.update(meetings).set({ status }).where(and(eq(meetings.id, id), eq(meetings.status, "planned"))).returning().get();
   if (!meeting) return;
   logActivity({ leadId: meeting.leadId, entityType: "meeting", entityId: meeting.id, action: "updated", details: { status } });
   refresh(meeting.leadId, "/meetings");
