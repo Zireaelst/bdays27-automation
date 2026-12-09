@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { LogoutButton } from "@/components/auth/logout-button";
 import { NAV } from "./nav";
 
 export function Sidebar() {
@@ -32,6 +33,9 @@ export function Sidebar() {
           </div>
         ))}
       </nav>
+      <div className="mt-6 border-t border-black/10 dark:border-white/10 pt-3">
+        <LogoutButton className="w-full justify-start" />
+      </div>
     </aside>
   );
 }
