@@ -1,7 +1,16 @@
 import { and, asc, count, eq, inArray, lt, ne, or, sql } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { db, type DB } from "@/lib/db";
-import { contacts, deliverables, leads, meetings, settings, sponsorships, tasks, teamMembers } from "@/lib/db/schema";
+import {
+  contacts,
+  deliverables,
+  leads,
+  meetings,
+  settings,
+  sponsorships,
+  tasks,
+  teamMembers,
+} from "@/lib/db/schema";
 import { SETTING_KEYS as K, WORK_STATUSES } from "@/lib/domain/constants";
 import { converted, dayKey } from "@/components/ops/metrics";
 
@@ -85,12 +94,23 @@ export function sponsorBook(config = allSettings()) {
 // SQLite's built-in NOCASE only folds ASCII. Build a bound GLOB pattern so
 // Turkish names also match unaccented keyboards, while punctuation stays literal.
 function searchPattern(query: string) {
-  const alternatives: Record<string,string> = {
-    c: "cCçÇ", g: "gGğĞ", i: "iIıİ", o: "oOöÖ", s: "sSşŞ", u: "uUüÜ",
-    "*": "*", "?": "?", "[": "[",
+  const alternatives: Record<string, string> = {
+    c: "cCçÇ",
+    g: "gGğĞ",
+    i: "iIıİ",
+    o: "oOöÖ",
+    s: "sSşŞ",
+    u: "uUüÜ",
+    "*": "*",
+    "?": "?",
+    "[": "[",
   };
-  const normalized = query.toLocaleLowerCase("tr").replaceAll("ı","i").normalize("NFD").replace(/\p{M}/gu,"");
-  const pattern = Array.from(normalized, char => {
+  const normalized = query
+    .toLocaleLowerCase("tr")
+    .replaceAll("ı", "i")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "");
+  const pattern = Array.from(normalized, (char) => {
     if (alternatives[char]) return "[" + alternatives[char] + "]";
     return /[a-z]/.test(char) ? "[" + char + char.toUpperCase() + "]" : char;
   }).join("");
@@ -102,28 +122,48 @@ export function searchWorkspace(query: string, database: DB = db) {
   if (!text || text.length > 160) return [];
   const pattern = searchPattern(text);
   const match = (column: SQLiteColumn) => sql`${column} glob ${pattern}`;
-  const foundLeads = database.select({ id: leads.id, title: leads.name, detail: leads.company })
-    .from(leads).where(or(match(leads.name),match(leads.company))).orderBy(asc(leads.name),asc(leads.id)).limit(6).all();
-  const foundContacts = database.select({ id: contacts.id, title: contacts.name, detail: leads.name, leadId: contacts.leadId })
-    .from(contacts).innerJoin(leads,eq(contacts.leadId,leads.id))
-    .where(or(match(contacts.name),match(contacts.email),match(contacts.telegram),match(contacts.phone)))
-    .orderBy(asc(contacts.name),asc(contacts.id)).limit(6).all();
-  const foundTasks = database.select({ id: tasks.id, title: tasks.title, detail: leads.name })
-    .from(tasks).leftJoin(leads,eq(tasks.leadId,leads.id)).where(or(match(tasks.title),match(tasks.description)))
-    .orderBy(asc(tasks.title),asc(tasks.id)).limit(6).all();
+  const foundLeads = database
+    .select({ id: leads.id, title: leads.name, detail: leads.company })
+    .from(leads)
+    .where(or(match(leads.name), match(leads.company)))
+    .orderBy(asc(leads.name), asc(leads.id))
+    .limit(6)
+    .all();
+  const foundContacts = database
+    .select({ id: contacts.id, title: contacts.name, detail: leads.name, leadId: contacts.leadId })
+    .from(contacts)
+    .innerJoin(leads, eq(contacts.leadId, leads.id))
+    .where(or(match(contacts.name), match(contacts.email), match(contacts.telegram), match(contacts.phone)))
+    .orderBy(asc(contacts.name), asc(contacts.id))
+    .limit(6)
+    .all();
+  const foundTasks = database
+    .select({ id: tasks.id, title: tasks.title, detail: leads.name })
+    .from(tasks)
+    .leftJoin(leads, eq(tasks.leadId, leads.id))
+    .where(or(match(tasks.title), match(tasks.description)))
+    .orderBy(asc(tasks.title), asc(tasks.id))
+    .limit(6)
+    .all();
   return [
-    ...foundLeads.map(r => ({ ...r, kind: "Kayıt", href: "/leads/" + r.id })),
+    ...foundLeads.map((r) => ({ ...r, kind: "Kayıt", href: "/leads/" + r.id })),
     ...foundContacts.map(({ leadId, ...r }) => ({ ...r, kind: "Kişi", href: "/leads/" + leadId })),
-    ...foundTasks.map(r => ({ ...r, kind: "Görev", href: "/tasks#task-" + r.id })),
+    ...foundTasks.map((r) => ({ ...r, kind: "Görev", href: "/tasks#task-" + r.id })),
   ];
 }
 
 export function navCounts(now = new Date(), database: DB = db) {
   const midnight = new Date(dayKey(now) + "T00:00:00+03:00").toISOString();
-  const followUps = database.select({ n: count() }).from(leads)
-    .where(and(eq(leads.archived,false),lt(leads.nextFollowUpAt,midnight))).get()!.n;
-  const openStatuses = WORK_STATUSES.filter(status => status !== "done");
-  const overdueTasks = database.select({ n: count() }).from(tasks)
-    .where(and(inArray(tasks.status,openStatuses),lt(tasks.dueDate,midnight))).get()!.n;
+  const followUps = database
+    .select({ n: count() })
+    .from(leads)
+    .where(and(eq(leads.archived, false), lt(leads.nextFollowUpAt, midnight)))
+    .get()!.n;
+  const openStatuses = WORK_STATUSES.filter((status) => status !== "done");
+  const overdueTasks = database
+    .select({ n: count() })
+    .from(tasks)
+    .where(and(inArray(tasks.status, openStatuses), lt(tasks.dueDate, midnight)))
+    .get()!.n;
   return { followUps, overdueTasks };
 }

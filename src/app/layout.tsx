@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const auth = getAuthConfig();
-  const signedIn = !auth || await verifySession((await cookies()).get(SESSION_COOKIE)?.value, auth.secret);
+  const signedIn = !auth || (await verifySession((await cookies()).get(SESSION_COOKIE)?.value, auth.secret));
   return (
     <html lang="tr" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col md:flex-row bg-background text-foreground">
