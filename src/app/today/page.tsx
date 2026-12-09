@@ -135,6 +135,12 @@ export default function TodayPage() {
         }
       />
 
+      {!(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID) && !process.env.RESEND_API_KEY && (
+        <p className="mb-4 rounded-md border border-dashed border-black/15 px-3 py-2 text-xs opacity-60 dark:border-white/15">
+          Sabah özeti kapalı: Telegram ya da e-posta bildirimi için <code>docs/NOTIFICATIONS.md</code> adımlarını izleyin.
+        </p>
+      )}
+
       <Section title="Geciken follow-up'lar" count={followUps.overdue.length} tone="red">
         <FollowUpList items={followUps.overdue} empty="Geciken follow-up yok." />
       </Section>
