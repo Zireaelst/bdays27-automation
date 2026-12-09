@@ -1,0 +1,43 @@
+"use server";
+import { eq } from "drizzle-orm";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { db } from "@/lib/db";
+import { leads, meetings } from "@/lib/db/schema";
+import { changeStage, logActivity } from "@/lib/services/core";
+import { id, InputError, mutate, optionalText, requiredText } from "@/components/ops/mutation";
+
+const meetingFields = z.object({
+  leadId: id, title: requiredText, scheduledAt: z.iso.datetime({ local: true }).transform(value => new Date(value + "+03:00").toISOString()),
+  durationMin: z.coerce.number().int().min(1).max(1440), link: z.union([z.httpUrl("Geçerli bir toplantı bağlantısı girin."), z.literal("")]).transform(value => value || null),
+  location: optionalText, attendees: optionalText,
+});
+export async function createMeeting(form: FormData) {
+  return mutate(form, meetingFields, "/meetings", values => {
+    const lead = db.select().from(leads).where(eq(leads.id,values.leadId)).get();
+    if (!lead || lead.archived) throw new InputError("Aktif bir aday seçin.");
+    const row = db.insert(meetings).values(values).returning().get();
+    logActivity({ entityType: "meeting", entityId: row.id, leadId: row.leadId, action: "created", details: { title: row.title } });
+  });
+}
+export async function finishMeeting(form: FormData) {
+  const error = mutate(form, z.object({ id, status: z.enum(["done","cancelled","no_show"]), outcome: optionalText.optional(), notes: optionalText.optional() }), "/meetings", ({ id, status, outcome, notes }) => {
+    const row = db.select().from(meetings).where(eq(meetings.id,id)).get();
+    if (!row || row.status !== "planned") throw new InputError("Toplantı artık planlanmış durumda değil.");
+    if (status === "done" && !outcome) throw new InputError("Toplantı sonucunu girin.");
+    db.update(meetings).set({ status, outcome, notes }).where(eq(meetings.id,id)).run();
+    logActivity({ entityType: "meeting", entityId: id, leadId: row.leadId, action: "status_changed", details: { title: row.title, to: status } });
+  });
+  if (error) return error;
+  redirect("/meetings?tab=past#meeting-" + Number(form.get("id")));
+}
+export async function advanceLead(form: FormData) {
+  return mutate(form, z.object({ id }), "/meetings", ({ id }) => {
+    const row = db.select().from(meetings).where(eq(meetings.id,id)).get();
+    if (!row || row.status !== "done") throw new InputError("Önce toplantıyı tamamlayın.");
+    const lead = db.select().from(leads).where(eq(leads.id,row.leadId)).get();
+    if (!lead || lead.archived || !["target","invited","first_contact","awaiting_reply"].includes(lead.stage)) throw new InputError("Adayın aşaması artık uygun değil.");
+    changeStage(lead.id, "meeting");
+  });
+}
+
