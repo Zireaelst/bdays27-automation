@@ -47,6 +47,8 @@ Boş (demo verisiz) başlamak için `npm run db:reset` yerine `npm run db:migrat
 | `npm run db:migrate` | Migration'ları uygular (veri korunur) |
 | `npm run db:seed` | Tüm tabloları boşaltıp demo veri yükler |
 | `npm run db:reset` | Veritabanını silip migrate + seed yapar |
+| `npm run db:backup` | Veritabanını `data/backups/` altına yedekler (son 14 yedek kalır) |
+| `npm run smoke` | Geçici bir veritabanında uçtan uca temel akış testi |
 | `npm run db:generate` | Şema değişikliğinden migration üretir |
 | `npm test` | Testler (Vitest) |
 | `npm run typecheck` | TypeScript kontrolü |
@@ -72,6 +74,21 @@ Notlar:
 
 Aynı sayfadan kayıtları, temasları, görevleri, meet'leri ve sponsorlukları CSV olarak indirebilirsiniz (Excel uyumlu, UTF-8).
 
+## Yedekleme
+
+```bash
+npm run db:backup   # → data/backups/app-YYYYMMDD-HHMM.db
+```
+
+SQLite'ın online backup API'sini kullanır; uygulama çalışırken güvenle alınabilir. En yeni 14 yedek tutulur, eskiler silinir. Yedekler veritabanının yanındaki `backups/` klasörüne yazılır (`DATABASE_PATH` ayarlıysa onun yanına). Aynı diskte durdukları için ara sıra başka bir yere de kopyalayın.
+
+Geri yükleme: uygulamayı durdurun, sonra
+
+```bash
+rm -f data/app.db-wal data/app.db-shm
+cp data/backups/app-YYYYMMDD-HHMM.db data/app.db
+```
+
 ## Yayına alma
 
 Veriler tek bir SQLite dosyasında durur, bu yüzden **kalıcı diski olan** bir ortam gerekir.
@@ -87,6 +104,6 @@ APP_PASSWORD=... SESSION_SECRET=... npm start
 
 - Fly.io: bir volume oluşturup (ör. `/data`) `DATABASE_PATH=/data/app.db` ayarlayın ve **tek makine** çalıştırın.
 - İnternete açıyorsanız HTTPS kullanın, `APP_PASSWORD` ve `SESSION_SECRET` ayarlayın.
-- Yedek: `sqlite3 data/app.db ".backup yedek.db"`.
+- Yedek: `npm run db:backup` (aşağıya bakın).
 
 **Vercel şu an uygun değil:** dosya sistemi kalıcı olmadığı için SQLite verisi kaybolur. Vercel + Postgres (ör. Supabase) taşıması V2 planındadır.
