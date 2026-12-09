@@ -1,6 +1,6 @@
 // Core write paths shared by every feature. UI/server actions must go through these
 // so derived lead fields and the activity log stay consistent.
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, lte } from "drizzle-orm";
 import { db as defaultDb, type DB } from "@/lib/db";
 import { activityLog, leads, settings, touchpoints, type Lead } from "@/lib/db/schema";
 import { SETTING_KEYS, stagesFor, type Channel, type Direction, type LeadKind, type Stage } from "@/lib/domain/constants";
@@ -80,8 +80,14 @@ export function recordTouchpoint(input: RecordTouchpointInput, db: DB = defaultD
     .get();
 
   if (input.direction === "inbound") {
-    db.update(touchpoints).set({ replyStatus: "replied" }).where(and(eq(touchpoints.leadId, input.leadId), eq(touchpoints.replyStatus, "pending"))).run();
+    // Only outbound messages sent before this reply count as answered.
+    db.update(touchpoints)
+      .set({ replyStatus: "replied" })
+      .where(and(eq(touchpoints.leadId, input.leadId), eq(touchpoints.replyStatus, "pending"), eq(touchpoints.direction, "outbound"), lte(touchpoints.occurredAt, occurredAt)))
+      .run();
   }
+  // Any new contact supersedes a snooze (a reply must surface immediately).
+  db.update(leads).set({ followUpSnoozedUntil: null }).where(eq(leads.id, input.leadId)).run();
 
   const lead = db.select().from(leads).where(eq(leads.id, input.leadId)).get();
   if (lead && input.autoAdvance !== false && input.direction === "outbound" && ["target", "first_contact", "invited"].includes(lead.stage)) {

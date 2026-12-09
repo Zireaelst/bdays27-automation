@@ -86,7 +86,7 @@ describe("recordTouchpoint", () => {
 
   // BUG: every pending outbound is marked replied, including ones sent AFTER the reply
   // (happens when an older reply is logged late).
-  it.fails("a back-dated reply does not mark later outbound messages as replied", () => {
+  it("a back-dated reply does not mark later outbound messages as replied", () => {
     const id = addLead();
     out(id, D1);
     const later = out(id, D3);
@@ -173,7 +173,7 @@ describe("snoozeFollowUp", () => {
 
   // BUG: the snooze is never cleared, so a reply received while snoozed stays hidden until
   // the snooze ends, although followup.ts documents a reply as "due immediately".
-  it.fails("a reply received while snoozed is due immediately", () => {
+  it("a reply received while snoozed is due immediately", () => {
     const id = addLead();
     out(id, D1);
     snoozeFollowUp(id, SNOOZE, db);
