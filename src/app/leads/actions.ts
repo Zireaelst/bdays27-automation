@@ -1,4 +1,8 @@
 "use server";
+import { createHash } from "node:crypto";
+import { requireAuth } from "@/lib/auth/require";
+import { findDuplicates, type Duplicate } from "@/components/leads/duplicates";
+import { getDuplicateCandidates } from "@/lib/queries/leads";
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -12,12 +16,23 @@ import {
   values,
 } from "@/components/leads/mutations";
 
-export async function createLead(form: FormData) {
+export type CreateWarning = { matches:Duplicate[]; confirmation:string; draft:Record<string,string> };
+export async function createLead(_previous:CreateWarning|null,form: FormData):Promise<CreateWarning|null> {
+  await requireAuth();
   const input = values(form),
     kind = z.enum(LEAD_KINDS).parse(input.kind);
   const profile = leadSchema.parse(input);
   const { contactName, ...channels } = contactSchema.parse(input);
-  const id = db.transaction(() => {
+  const result = db.transaction(() => {
+    const identity={name:profile.name,contacts:[channels]};
+    const matches=findDuplicates(identity,getDuplicateCandidates());
+    if(matches.length){
+      const confirmation=createHash("sha256").update(JSON.stringify([identity,matches])).digest("hex");
+      if(form.get("confirmation")!==confirmation) {
+        const draft=Object.fromEntries(Object.entries(input).filter(([k,v])=>!k.startsWith("$") && k!=="confirmation" && typeof v==="string")) as Record<string,string>;
+        return {matches,confirmation,draft};
+      }
+    }
     const lead = db
       .insert(leads)
       .values({ ...profile, kind })
@@ -49,6 +64,7 @@ export async function createLead(form: FormData) {
     }
     return lead.id;
   });
-  invalidate(id, kind);
-  redirect("/leads/" + id);
+  if(typeof result!=="number") return result;
+  invalidate(result, kind);
+  redirect("/leads/" + result);
 }
