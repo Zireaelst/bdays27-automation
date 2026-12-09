@@ -1,4 +1,4 @@
-import { asc, desc, eq, sql } from "drizzle-orm";
+import { asc, desc, eq, sql, getTableColumns } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   leads,
@@ -20,16 +20,13 @@ export const findLead = (id: number) =>
 
 export function getLeadRows(kind?: string) {
   const people = db
-    .select()
+    .select(getTableColumns(contacts))
     .from(contacts)
     .innerJoin(leads, eq(contacts.leadId, leads.id))
     .where(kind ? eq(leads.kind, kind) : undefined)
     .orderBy(desc(contacts.isPrimary), asc(contacts.id))
     .all();
-  const byLead = Map.groupBy(
-    people.map((row) => row.contacts),
-    (c) => c.leadId,
-  );
+  const byLead = Map.groupBy(people, (c) => c.leadId);
   return db
     .select({
       lead: leads,

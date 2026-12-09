@@ -78,8 +78,8 @@ export default async function Page({
           days = daysSince(r.lead.lastContactAt);
         const initials =
           r.owner
-            ?.split(/\s+/)
-            .slice(0, 2)
+            ?.match(/\p{L}+/gu)
+            ?.slice(0, 2)
             .map((s) => s[0])
             .join("")
             .toLocaleUpperCase("tr") ?? "—";

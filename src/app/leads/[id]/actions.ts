@@ -14,7 +14,8 @@ import {
 import {
   CHANNELS,
   DIRECTIONS,
-  STAGE_LABELS,
+  stagesFor,
+  type LeadKind,
   SPONSOR_TIERS,
   CURRENCIES,
   PAYMENT_STATUSES,
@@ -73,11 +74,12 @@ export async function archiveLead(id: number, archived: boolean) {
   });
 }
 export async function setStage(id: number, f: FormData) {
-  const stage = z.enum(STAGE_LABELS_KEYS()).parse(f.get("stage"));
-  mutate(id, () => changeStage(id, stage));
-}
-function STAGE_LABELS_KEYS() {
-  return Object.keys(STAGE_LABELS) as (keyof typeof STAGE_LABELS)[];
+  mutate(id, (lead) => {
+    const stage = z
+      .enum(stagesFor(lead.kind as LeadKind))
+      .parse(f.get("stage"));
+    changeStage(id, stage);
+  });
 }
 function scopedContact(id: number, person: number) {
   const row = db
@@ -175,19 +177,18 @@ export async function addTouch(id: number, f: FormData) {
       summary: optionalText,
     })
     .parse(values(f));
-  mutate(id, (lead) => {
+  mutate(id, () => {
     if (input.contactId) scopedContact(id, input.contactId);
     recordTouchpoint({
       ...input,
       occurredAt: input.occurredAt || undefined,
       leadId: id,
-      byMemberId: lead.ownerId,
       isFollowUp: f.has("isFollowUp"),
     });
   });
 }
 export async function quickReply(id: number) {
-  mutate(id, (lead) => {
+  mutate(id, () => {
     const last = db
       .select()
       .from(touchpoints)
@@ -202,7 +203,6 @@ export async function quickReply(id: number) {
         channel: z.enum(CHANNELS).parse(last.channel),
         contactId: last.contactId,
         direction: "inbound",
-        byMemberId: lead.ownerId,
       });
   });
 }
@@ -239,7 +239,8 @@ export async function snooze(id: number, f: FormData) {
   );
 }
 export async function setIntervalDays(id: number, f: FormData) {
-  const days = nullableId.parse(f.get("days"));
+  const days =
+    z.union([z.literal(""), idSchema.max(3650)]).parse(f.get("days")) || null;
   mutate(id, () => {
     db.update(leads)
       .set({ followUpIntervalDays: days })

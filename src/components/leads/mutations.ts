@@ -18,6 +18,7 @@ export const optionalText = z
 export const requiredText = z.string().trim().min(1).max(500);
 export const localTime = z.iso
   .datetime({ local: true })
+  .refine((value) => !value.endsWith("Z"))
   .transform((v) => new Date(v + "+03:00").toISOString());
 export const contactSchema = z.object({
   contactName: optionalText,
