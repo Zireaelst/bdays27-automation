@@ -1,4 +1,5 @@
 "use server";
+import { requireAuth } from "@/lib/auth/require";
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -13,6 +14,7 @@ import {
 } from "@/components/leads/mutations";
 
 export async function createLead(form: FormData) {
+  await requireAuth();
   const input = values(form),
     kind = z.enum(LEAD_KINDS).parse(input.kind);
   const profile = leadSchema.parse(input);

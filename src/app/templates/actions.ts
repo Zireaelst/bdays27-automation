@@ -1,4 +1,5 @@
 "use server";
+import { requireAuth } from "@/lib/auth/require";
 
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -28,6 +29,7 @@ function revalidate() {
 }
 
 export async function saveTemplate(_prev: SaveState, formData: FormData): Promise<SaveState> {
+  await requireAuth();
   const parsed = schema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Geçersiz form" };
   const { id, leadKind, subject, ...rest } = parsed.data;
@@ -42,6 +44,7 @@ export async function saveTemplate(_prev: SaveState, formData: FormData): Promis
 }
 
 export async function deleteTemplate(formData: FormData) {
+  await requireAuth();
   const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(Object.fromEntries(formData));
   const row = db.delete(templates).where(eq(templates.id, id)).returning().get();
   if (row) logActivity({ entityType: "template", entityId: id, action: "deleted", details: { name: row.name } });

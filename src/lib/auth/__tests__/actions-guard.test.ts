@@ -1,0 +1,65 @@
+// Every Server Action must reject a caller without a session: the proxy alone is not enough.
+import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import fs from "node:fs";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+vi.hoisted(() => {
+  process.env.DATABASE_PATH = ":memory:";
+});
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+
+import * as followups from "@/app/followups/actions";
+import * as imports from "@/app/import/actions";
+import * as lead from "@/app/leads/[id]/actions";
+import * as leads from "@/app/leads/actions";
+import * as meetings from "@/app/meetings/actions";
+import * as pipeline from "@/app/pipeline/[kind]/actions";
+import * as settings from "@/app/settings/actions";
+import * as tasks from "@/app/tasks/actions";
+import * as team from "@/app/team/actions";
+import * as templates from "@/app/templates/actions";
+import * as today from "@/app/today/actions";
+import { db } from "@/lib/db";
+import { activityLog } from "@/lib/db/schema";
+
+const modules = {
+  "followups/actions.ts": followups,
+  "import/actions.ts": imports,
+  "leads/[id]/actions.ts": lead,
+  "leads/actions.ts": leads,
+  "meetings/actions.ts": meetings,
+  "pipeline/[kind]/actions.ts": pipeline,
+  "settings/actions.ts": settings,
+  "tasks/actions.ts": tasks,
+  "team/actions.ts": team,
+  "templates/actions.ts": templates,
+  "today/actions.ts": today,
+};
+
+beforeAll(() => {
+  migrate(db, { migrationsFolder: "drizzle" });
+  vi.stubEnv("APP_PASSWORD", "secret");
+  vi.stubEnv("SESSION_SECRET", "key");
+});
+afterAll(() => {
+  vi.unstubAllEnvs();
+});
+
+describe("server actions without a session", () => {
+  it("covers every actions.ts under src/app", () => {
+    const root = path.resolve("src/app");
+    const found = (fs.readdirSync(root, { recursive: true }) as string[]).filter((f) => path.basename(f) === "actions.ts");
+    expect(found.sort()).toEqual(Object.keys(modules).sort());
+  });
+
+  const actions = Object.entries(modules).flatMap(([file, mod]) =>
+    Object.entries(mod).map(([name, fn]) => [`${file} ${name}`, fn as (...args: unknown[]) => Promise<unknown>] as const),
+  );
+
+  it.each(actions)("%s is rejected and writes nothing", async (_, action) => {
+    await expect(action(new FormData(), new FormData(), new FormData())).rejects.toThrow("Oturum");
+    expect(db.select().from(activityLog).all()).toEqual([]);
+  });
+});

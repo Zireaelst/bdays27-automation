@@ -1,4 +1,5 @@
 "use server";
+import { requireAuth } from "@/lib/auth/require";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -44,6 +45,7 @@ import {
 } from "@/components/leads/mutations";
 
 export async function updateLead(id: number, f: FormData) {
+  await requireAuth();
   const patch = leadSchema.parse(values(f));
   mutate(id, () => {
     db.update(leads)
@@ -59,6 +61,7 @@ export async function updateLead(id: number, f: FormData) {
   });
 }
 export async function archiveLead(id: number, archived: boolean) {
+  await requireAuth();
   mutate(id, () => {
     db.update(leads)
       .set({ archived: z.boolean().parse(archived) })
@@ -74,6 +77,7 @@ export async function archiveLead(id: number, archived: boolean) {
   });
 }
 export async function setStage(id: number, f: FormData) {
+  await requireAuth();
   mutate(id, (lead) => {
     const stage = z
       .enum(stagesFor(lead.kind as LeadKind))
@@ -95,6 +99,7 @@ export async function saveContact(
   person: number | null,
   f: FormData,
 ) {
+  await requireAuth();
   const { contactName, ...channels } = contactSchema.parse(values(f)),
     name = requiredText.parse(contactName);
   mutate(id, () => {
@@ -141,6 +146,7 @@ export async function saveContact(
   });
 }
 export async function deleteContact(id: number, person: number) {
+  await requireAuth();
   mutate(id, () => {
     const row = scopedContact(id, idSchema.parse(person));
     db.delete(contacts).where(eq(contacts.id, person)).run();
@@ -167,6 +173,7 @@ export async function deleteContact(id: number, person: number) {
   });
 }
 export async function addTouch(id: number, f: FormData) {
+  await requireAuth();
   const input = z
     .object({
       channel: z.enum(CHANNELS),
@@ -188,6 +195,7 @@ export async function addTouch(id: number, f: FormData) {
   });
 }
 export async function quickReply(id: number) {
+  await requireAuth();
   mutate(id, () => {
     const last = db
       .select()
@@ -207,6 +215,7 @@ export async function quickReply(id: number) {
   });
 }
 export async function noReply(id: number, point: number) {
+  await requireAuth();
   mutate(id, () => {
     const changed = db
       .update(touchpoints)
@@ -230,6 +239,7 @@ export async function noReply(id: number, point: number) {
   });
 }
 export async function snooze(id: number, f: FormData) {
+  await requireAuth();
   const days = z.enum(["3", "7", "14"]).parse(f.get("days"));
   mutate(id, () =>
     snoozeFollowUp(
@@ -239,6 +249,7 @@ export async function snooze(id: number, f: FormData) {
   );
 }
 export async function setIntervalDays(id: number, f: FormData) {
+  await requireAuth();
   const days =
     z.union([z.literal(""), idSchema.max(3650)]).parse(f.get("days")) || null;
   mutate(id, () => {
@@ -266,6 +277,7 @@ const dueDate = z
   .transform((v) => v || null);
 
 export async function saveSponsorship(id: number, f: FormData) {
+  await requireAuth();
   const patch = z
     .object({
       tier: z
@@ -303,6 +315,7 @@ export async function saveSponsorship(id: number, f: FormData) {
   });
 }
 export async function addDeliverable(id: number, f: FormData) {
+  await requireAuth();
   const data = z
     .object({
       direction: z.enum(DELIVERABLE_DIRECTIONS),
@@ -327,6 +340,7 @@ export async function addDeliverable(id: number, f: FormData) {
   });
 }
 export async function setDeliverable(id: number, item: number, f: FormData) {
+  await requireAuth();
   const status = z.enum(WORK_STATUSES).parse(f.get("status"));
   mutate(id, () => {
     const row = db
@@ -351,6 +365,7 @@ export async function setDeliverable(id: number, item: number, f: FormData) {
   });
 }
 export async function addMeeting(id: number, f: FormData) {
+  await requireAuth();
   const data = z
     .object({
       title: requiredText,
@@ -375,6 +390,7 @@ export async function addMeeting(id: number, f: FormData) {
   });
 }
 export async function finishMeeting(id: number, item: number, f: FormData) {
+  await requireAuth();
   const outcome = requiredText.parse(f.get("outcome"));
   mutate(id, () => {
     const row = db
@@ -400,6 +416,7 @@ export async function finishMeeting(id: number, item: number, f: FormData) {
   });
 }
 export async function addTask(id: number, f: FormData) {
+  await requireAuth();
   const data = z
     .object({ title: requiredText, assigneeId: nullableId, dueDate })
     .parse(values(f));
