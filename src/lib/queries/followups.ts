@@ -182,8 +182,8 @@ export interface DeliverableItem {
   ownerName: string | null;
 }
 
-/** Unfinished deliverables whose due date has passed. */
-export function getOverdueDeliverables(now = new Date(), db: DB = defaultDb): DeliverableItem[] {
+/** Unfinished deliverables whose due date has passed (optionally also those due today). */
+export function getOverdueDeliverables(now = new Date(), db: DB = defaultDb, { includeToday = false } = {}): DeliverableItem[] {
   const members = memberNames(db);
   return db
     .select({ d: deliverables, leadName: leads.name })
@@ -191,7 +191,10 @@ export function getOverdueDeliverables(now = new Date(), db: DB = defaultDb): De
     .innerJoin(leads, eq(deliverables.leadId, leads.id))
     .where(and(ne(deliverables.status, "done"), isNotNull(deliverables.dueDate), eq(leads.archived, false)))
     .all()
-    .filter(({ d }) => dueBucket(d.dueDate, now) === "overdue")
+    .filter(({ d }) => {
+      const bucket = dueBucket(d.dueDate, now);
+      return bucket === "overdue" || (includeToday && bucket === "today");
+    })
     .map(({ d, leadName }) => ({ ...d, dueDate: d.dueDate!, leadName, ownerName: d.ownerId ? (members.get(d.ownerId) ?? null) : null }))
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 }
