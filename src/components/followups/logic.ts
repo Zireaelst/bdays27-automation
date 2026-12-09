@@ -82,7 +82,6 @@ const AFTER_EMAIL: Channel[] = ["whatsapp", "telegram", "linkedin"];
 export function suggestChannel(thread: ThreadSummary, available: Channel[]): Channel {
   if (thread.ball === "ours" && thread.lastInbound) return thread.lastInbound.channel as Channel;
   if (thread.unansweredEmails >= 2) {
-    // Prefer an alternative we have not just tried.
     const alternatives = AFTER_EMAIL.filter((c) => available.includes(c));
     if (alternatives.length) return alternatives[0];
   }
