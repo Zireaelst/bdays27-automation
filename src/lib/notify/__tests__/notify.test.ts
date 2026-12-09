@@ -1,0 +1,124 @@
+import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.hoisted(() => {
+  process.env.DATABASE_PATH = ":memory:";
+});
+
+import { GET } from "@/app/api/cron/digest/route";
+import { POST } from "@/app/api/telegram/webhook/route";
+import { createDb, db as singleton, type DB } from "@/lib/db";
+import * as s from "@/lib/db/schema";
+import { handleCommand } from "../commands";
+import { sendEmail } from "../email";
+import { sendDailyDigest } from "../send";
+import { sendTelegram, splitMessage } from "../telegram";
+
+migrate(singleton, { migrationsFolder: "drizzle" });
+
+const fetchMock = vi.fn<typeof fetch>(async () => new Response("{}", { status: 200 }));
+let db: DB;
+
+beforeEach(() => {
+  db = createDb(":memory:");
+  migrate(db, { migrationsFolder: "drizzle" });
+  fetchMock.mockClear();
+  vi.stubGlobal("fetch", fetchMock);
+  // Isolate from whatever is configured in the developer's shell.
+  for (const key of ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "TELEGRAM_WEBHOOK_SECRET", "RESEND_API_KEY", "DIGEST_EMAIL_TO", "DIGEST_EMAIL_FROM", "CRON_SECRET", "APP_URL"]) vi.stubEnv(key, "");
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+const configureTelegram = () => {
+  vi.stubEnv("TELEGRAM_BOT_TOKEN", "test-token");
+  vi.stubEnv("TELEGRAM_CHAT_ID", "42");
+};
+
+describe("senders", () => {
+  it("skip without network calls when unconfigured", async () => {
+    expect(await sendTelegram("x")).toMatchObject({ skipped: true });
+    expect(await sendEmail({ subject: "s", html: "h", text: "t" })).toMatchObject({ skipped: true });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it("redacts the bot token from network errors", async () => {
+    configureTelegram();
+    fetchMock.mockRejectedValueOnce(new Error("failed https://api.telegram.org/bottest-token/sendMessage"));
+    const result = await sendTelegram("x");
+    expect(JSON.stringify(result)).not.toContain("test-token");
+  });
+  it("splits long messages on line breaks", () => {
+    expect(splitMessage("aaaa\nbbbb\ncccc", 9)).toEqual(["aaaa\nbbbb", "cccc"]);
+  });
+});
+
+describe("sendDailyDigest", () => {
+  const now = new Date("2027-01-20T08:30:00");
+  it("sends once per day", async () => {
+    configureTelegram();
+    expect((await sendDailyDigest({ db, now }))[0].outcome).toBe("sent");
+    expect((await sendDailyDigest({ db, now }))[0].outcome).toBe("duplicate");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(db.select().from(s.notifications).all().map((n) => n.dedupeKey)).toEqual(["daily_digest:2027-01-20:telegram"]);
+  });
+  it("allows a retry after a failure", async () => {
+    configureTelegram();
+    fetchMock.mockResolvedValueOnce(new Response("nope", { status: 500 }));
+    expect((await sendDailyDigest({ db, now }))[0].outcome).toBe("failed");
+    expect((await sendDailyDigest({ db, now }))[0].outcome).toBe("sent");
+  });
+  it("records nothing when channels are unconfigured", async () => {
+    expect((await sendDailyDigest({ db, now })).map((r) => r.outcome)).toEqual(["skipped", "skipped"]);
+    expect(db.select().from(s.notifications).all()).toEqual([]);
+  });
+});
+
+describe("bot commands", () => {
+  it("finds a lead ignoring Turkish diacritics and escapes output", () => {
+    db.insert(s.leads).values({ kind: "speaker", name: "Selin Aydın <x>" }).run();
+    const reply = handleCommand("/ara aydin", { db });
+    expect(reply).toContain("Selin Aydın &lt;x&gt;");
+    expect(reply).toContain("Henüz temas yok");
+  });
+  it("accepts the @botname suffix and falls back to help", () => {
+    expect(handleCommand("/gorevler@my_bot", { db })).toContain("Açık görev yok");
+    expect(handleCommand("merhaba", { db })).toContain("/bugun");
+  });
+});
+
+describe("webhook route", () => {
+  const call = (secret: string, chatId: number) =>
+    POST(
+      new Request("http://x/api/telegram/webhook", {
+        method: "POST",
+        headers: { "x-telegram-bot-api-secret-token": secret },
+        body: JSON.stringify({ message: { text: "/gecikenler", chat: { id: chatId } } }),
+      }),
+    );
+
+  it("rejects a wrong or unconfigured secret", async () => {
+    expect((await call("", 42)).status).toBe(401);
+    vi.stubEnv("TELEGRAM_WEBHOOK_SECRET", "hook");
+    expect((await call("wrong", 42)).status).toBe(401);
+  });
+  it("answers only the owner's chat", async () => {
+    configureTelegram();
+    vi.stubEnv("TELEGRAM_WEBHOOK_SECRET", "hook");
+    expect((await call("hook", 99)).status).toBe(200);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect((await call("hook", 42)).status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("cron route", () => {
+  const call = (authorization?: string) => GET(new Request("http://x/api/cron/digest", { headers: authorization ? { authorization } : {} }));
+  it("requires the bearer secret", async () => {
+    expect((await call("Bearer ")).status).toBe(401);
+    vi.stubEnv("CRON_SECRET", "s3");
+    expect((await call()).status).toBe(401);
+    expect((await call("Bearer s3")).status).toBe(200);
+  });
+});
