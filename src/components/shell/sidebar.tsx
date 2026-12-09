@@ -1,41 +1,54 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { NAV } from "./nav";
+import { Modal } from "./modal";
+import "./shell.css";
 
-export function Sidebar() {
-  const pathname = usePathname();
-  if (pathname === "/login") return null;
-  const groups = [...new Set(NAV.map((n) => n.group))];
-  return (
-    <aside className="w-60 shrink-0 border-r border-black/10 dark:border-white/10 p-4 hidden md:block">
-      <div className="mb-6 px-2">
-        <div className="text-sm font-semibold">Blockchain Days 2027</div>
-        <div className="text-xs opacity-60">Outreach paneli</div>
-      </div>
-      <nav className="space-y-4">
-        {groups.map((g) => (
-          <div key={g}>
-            <div className="px-2 mb-1 text-[11px] uppercase tracking-wide opacity-50">{g}</div>
-            {NAV.filter((n) => n.group === g).map((n) => {
-              const active = n.href === "/" ? pathname === "/" : pathname.startsWith(n.href);
-              return (
-                <Link
-                  key={n.href}
-                  href={n.href}
-                  className={`block rounded-md px-2 py-1.5 text-sm ${active ? "bg-black/5 dark:bg-white/10 font-medium" : "opacity-80 hover:bg-black/5 dark:hover:bg-white/5"}`}
-                >
-                  {n.label}
-                </Link>
-              );
-            })}
-          </div>
-        ))}
-      </nav>
-      <div className="mt-6 border-t border-black/10 dark:border-white/10 pt-3">
-        <LogoutButton className="w-full justify-start" />
-      </div>
+type Counts = { followUps: number; overdueTasks: number };
+const groups = [...new Set(NAV.map(n => n.group))];
+
+function Navigation({ pathname, counts, close }: { pathname: string; counts: Counts; close?: () => void }) {
+  return <><nav aria-label="Ana gezinme" className="space-y-4">
+    {groups.map(group => <section key={group}>
+      <h2 className="mb-1 px-2 text-[11px] uppercase tracking-wide opacity-60">{group}</h2>
+      {NAV.filter(n => n.group === group).map(n => {
+        const active = pathname === n.href || (n.href !== "/" && pathname.startsWith(n.href + "/"));
+        const badge = n.href === "/tasks" ? counts.overdueTasks : ["/today","/followups"].includes(n.href) ? counts.followUps : null;
+        return <Link key={n.href} href={n.href} onClick={close} aria-current={active ? "page" : undefined}
+          className={`flex items-center justify-between rounded-md px-2 py-1.5 text-sm ${active ? "bg-black/5 dark:bg-white/10 font-medium" : "hover:bg-black/5 dark:hover:bg-white/5"}`}>
+          {n.label}{badge !== null && <span className="rounded-full bg-black/5 px-2 text-xs tabular-nums dark:bg-white/10" aria-label={badge + (n.href === "/tasks" ? " geciken görev" : " geciken takip")}>{badge}</span>}
+        </Link>;
+      })}</section>)}
+    </nav><div className="mt-6 border-t border-black/10 pt-3 dark:border-white/10"><LogoutButton className="w-full justify-start"/></div></>;
+}
+function Brand() {
+  return <div><div className="text-sm font-semibold">Blockchain Days 2027</div><div className="text-xs opacity-60">Outreach paneli</div></div>;
+}
+function Shell({ pathname, counts }: { pathname: string; counts: Counts }) {
+  const [drawer,setDrawer] = useState(false);
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 48rem)");
+    const resize = () => { if (desktop.matches) setDrawer(false); };
+    desktop.addEventListener("change",resize);
+    return () => desktop.removeEventListener("change",resize);
+  }, []);
+  return <>
+    <aside className="hidden w-60 shrink-0 border-r border-black/10 p-4 dark:border-white/10 md:block">
+      <div className="mb-5 px-2"><Brand/></div><Navigation pathname={pathname} counts={counts}/>
     </aside>
-  );
+    <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-black/10 bg-background px-4 py-2 dark:border-white/10 md:hidden">
+      <Brand/><button className="rounded-md border border-black/15 px-3 py-2 text-sm dark:border-white/20" onClick={() => setDrawer(true)} aria-expanded={drawer} aria-haspopup="dialog">Menü</button>
+    </header>
+    {drawer && <Modal title="Menü" onClose={() => setDrawer(false)} className="fixed inset-y-0 left-0 m-0 h-dvh max-h-dvh w-72 max-w-[90vw] overflow-y-auto p-4 motion-safe:animate-[drawer-in_160ms_ease-out]">
+      <div className="mb-5 flex items-center justify-between gap-3"><Brand/><button className="p-2 text-sm" onClick={() => setDrawer(false)}>Kapat</button></div>
+      <Navigation pathname={pathname} counts={counts} close={() => setDrawer(false)}/>
+    </Modal>}
+  </>;
+}
+export function Sidebar({ counts }: { counts: Counts }) {
+  const pathname = usePathname();
+  return pathname === "/login" ? null : <Shell key={pathname} pathname={pathname} counts={counts}/>;
 }
