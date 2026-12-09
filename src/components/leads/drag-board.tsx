@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition, type ReactNode } from "react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
 import { moveCard } from "@/app/pipeline/[kind]/actions";
 import type { LeadKind, Stage } from "@/lib/domain/constants";
 
@@ -16,13 +16,13 @@ export function DragBoard({
   columns: Column[];
 }) {
   const [over, setOver] = useState(""),
-    [drag, setDrag] = useState<number | null>(null),
     [error, setError] = useState("");
+  const draggedId = useRef<number | null>(null);
   const [pending, start] = useTransition();
   function drop(stage: Stage) {
-    const id = drag;
+    const id = draggedId.current;
     setOver("");
-    setDrag(null);
+    draggedId.current = null;
     if (
       id === null ||
       pending ||
@@ -50,7 +50,7 @@ export function DragBoard({
           <section
             key={col.stage}
             onDragOver={(e) => {
-              if (drag !== null) {
+              if (draggedId.current !== null) {
                 e.preventDefault();
                 e.dataTransfer.dropEffect = "move";
                 setOver(col.stage);
@@ -74,12 +74,12 @@ export function DragBoard({
                   key={c.id}
                   draggable={!pending}
                   onDragStart={(e) => {
-                    setDrag(c.id);
+                    draggedId.current = c.id;
                     e.dataTransfer.effectAllowed = "move";
                     e.dataTransfer.setData("text/plain", String(c.id));
                   }}
                   onDragEnd={() => {
-                    setDrag(null);
+                    draggedId.current = null;
                     setOver("");
                   }}
                   className="cursor-grab space-y-2 rounded-lg border border-current/10 bg-background p-3 shadow-sm active:cursor-grabbing"
