@@ -14,7 +14,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "digest": "tsx scripts/digest.ts",
-    "telegram:setup": "tsx scripts/telegram-setup.ts"
+    "telegram:setup": "tsx scripts/telegram-setup.ts",
+    "smoke": "tsx scripts/smoke.ts"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",
