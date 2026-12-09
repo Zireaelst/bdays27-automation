@@ -1,13 +1,50 @@
 "use client";
-import { useActionState, type ReactNode } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 
-export function ActionForm({ action, children, className }: {
-  action: (data: FormData) => Promise<string | null>; children: ReactNode; className?: string;
+export function ActionForm({
+  action,
+  children,
+  className,
+  resetOnSave = false,
+}: {
+  action: (data: FormData) => Promise<string | null>;
+  children: ReactNode;
+  className?: string;
+  resetOnSave?: boolean;
 }) {
-  const [error, submit, pending] = useActionState((_: string | null, data: FormData) => action(data), null);
-  return <form action={submit} className={className} aria-busy={pending}>
-    <fieldset disabled={pending} className="min-w-0 space-y-3">{children}</fieldset>
-    {error && <p className="mt-2 text-sm text-red-700 dark:text-red-300" role="alert">{error}</p>}
-  </form>;
+  const [pending, startTransition] = useTransition();
+  const [feedback, setFeedback] = useState<{ error: boolean; message: string } | null>(null);
+  return (
+    <form
+      className={className}
+      aria-busy={pending}
+      onChange={() => setFeedback(null)}
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = event.currentTarget,
+          data = new FormData(form);
+        setFeedback(null);
+        startTransition(async () => {
+          const error = await action(data);
+          if (!error && resetOnSave) form.reset();
+          setFeedback({ error: Boolean(error), message: error ?? "Kaydedildi." });
+        });
+      }}
+    >
+      <fieldset disabled={pending} className="min-w-0 space-y-3">
+        {children}
+      </fieldset>
+      {feedback && (
+        <p
+          className={
+            "mt-2 text-sm " +
+            (feedback.error ? "text-red-700 dark:text-red-300" : "text-emerald-700 dark:text-emerald-300")
+          }
+          role={feedback.error ? "alert" : "status"}
+        >
+          {feedback.message}
+        </p>
+      )}
+    </form>
+  );
 }
-
