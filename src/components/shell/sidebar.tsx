@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { NAV } from "./nav";
+import { CommandPalette } from "./command-palette";
 import { Modal } from "./modal";
 import "./shell.css";
 
@@ -28,23 +29,35 @@ function Brand() {
   return <div><div className="text-sm font-semibold">Blockchain Days 2027</div><div className="text-xs opacity-60">Outreach paneli</div></div>;
 }
 function Shell({ pathname, counts }: { pathname: string; counts: Counts }) {
-  const [drawer,setDrawer] = useState(false);
+  const [overlay,setOverlay] = useState<"drawer"|"search"|null>(null);
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setOverlay(view => view === "search" ? null : "search");
+      }
+    };
+    window.addEventListener("keydown",shortcut);
+    return () => window.removeEventListener("keydown",shortcut);
+  }, []);
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 48rem)");
-    const resize = () => { if (desktop.matches) setDrawer(false); };
+    const resize = () => { if (desktop.matches) setOverlay(view => view === "drawer" ? null : view); };
     desktop.addEventListener("change",resize);
     return () => desktop.removeEventListener("change",resize);
   }, []);
   return <>
     <aside className="hidden w-60 shrink-0 border-r border-black/10 p-4 dark:border-white/10 md:block">
-      <div className="mb-5 px-2"><Brand/></div><Navigation pathname={pathname} counts={counts}/>
+      <div className="mb-5 px-2"><Brand/></div>
+      <button onClick={() => setOverlay("search")} aria-haspopup="dialog" className="mb-4 flex w-full items-center justify-between rounded-md border border-black/15 px-2 py-2 text-sm dark:border-white/20">Ara <kbd className="text-xs opacity-60">⌘ / Ctrl K</kbd></button><Navigation pathname={pathname} counts={counts}/>
     </aside>
     <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-black/10 bg-background px-4 py-2 dark:border-white/10 md:hidden">
-      <Brand/><button className="rounded-md border border-black/15 px-3 py-2 text-sm dark:border-white/20" onClick={() => setDrawer(true)} aria-expanded={drawer} aria-haspopup="dialog">Menü</button>
+      <Brand/><div className="flex items-center gap-1"><button className="rounded-md px-3 py-2 text-sm" aria-haspopup="dialog" onClick={() => setOverlay("search")}>Ara</button><button className="rounded-md border border-black/15 px-3 py-2 text-sm dark:border-white/20" onClick={() => setOverlay("drawer")} aria-expanded={overlay === "drawer"} aria-haspopup="dialog">Menü</button></div>
     </header>
-    {drawer && <Modal title="Menü" onClose={() => setDrawer(false)} className="fixed inset-y-0 left-0 m-0 h-dvh max-h-dvh w-72 max-w-[90vw] overflow-y-auto p-4 motion-safe:animate-[drawer-in_160ms_ease-out]">
-      <div className="mb-5 flex items-center justify-between gap-3"><Brand/><button className="p-2 text-sm" onClick={() => setDrawer(false)}>Kapat</button></div>
-      <Navigation pathname={pathname} counts={counts} close={() => setDrawer(false)}/>
+    {overlay === "search" && <CommandPalette close={() => setOverlay(null)}/>}
+    {overlay === "drawer" && <Modal title="Menü" onClose={() => setOverlay(null)} className="fixed inset-y-0 left-0 m-0 h-dvh max-h-dvh w-72 max-w-[90vw] overflow-y-auto p-4 motion-safe:animate-[drawer-in_160ms_ease-out]">
+      <div className="mb-5 flex items-center justify-between gap-3"><Brand/><button className="p-2 text-sm" onClick={() => setOverlay(null)}>Kapat</button></div>
+      <Navigation pathname={pathname} counts={counts} close={() => setOverlay(null)}/>
     </Modal>}
   </>;
 }
