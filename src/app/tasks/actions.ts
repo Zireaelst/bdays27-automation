@@ -1,4 +1,5 @@
 "use server";
+import { requireAuth } from "@/lib/auth/require";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -17,6 +18,7 @@ const fields = z.object({
   dueDate: z.union([z.literal(""), z.iso.date()]).transform((value) => value || null),
 });
 export async function saveTask(form: FormData) {
+  await requireAuth();
   return mutate(form, fields, "/tasks", ({ id, ...values }) => {
     const previous = id ? db.select().from(tasks).where(eq(tasks.id, id)).get() : null;
     if (id && !previous) throw new InputError("Görev bulunamadı.");
@@ -43,6 +45,7 @@ export async function saveTask(form: FormData) {
   });
 }
 export async function setTaskStatus(form: FormData) {
+  await requireAuth();
   return mutate(form, z.object({ id, status: z.enum(WORK_STATUSES) }), "/tasks", ({ id, status }) => {
     const task = db.select().from(tasks).where(eq(tasks.id, id)).get();
     if (!task) throw new InputError("Görev bulunamadı.");

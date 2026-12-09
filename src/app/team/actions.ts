@@ -1,4 +1,5 @@
 "use server";
+import { requireAuth } from "@/lib/auth/require";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -16,6 +17,7 @@ const memberSchema = z.object({
   active: z.literal("on").optional().transform(Boolean),
 });
 export async function saveMember(form: FormData) {
+  await requireAuth();
   return mutate(form, memberSchema, "/team", ({ id, ...values }) => {
     const row = id
       ? db.update(teamMembers).set(values).where(eq(teamMembers.id, id)).returning().get()
@@ -30,6 +32,7 @@ export async function saveMember(form: FormData) {
   });
 }
 export async function removeMember(form: FormData) {
+  await requireAuth();
   return mutate(
     form,
     z.object({ id, confirm: z.literal("on", "Silme işlemini onaylayın.") }),

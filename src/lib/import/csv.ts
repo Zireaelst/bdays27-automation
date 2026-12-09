@@ -25,7 +25,7 @@ type Cell = string | number | boolean | null | undefined;
 
 /** Neutralise spreadsheet formulas, but leave phone numbers, @handles and negative numbers intact. */
 function escapeFormula(value: Cell) {
-  if (typeof value !== "string" || !/^[=+\-@\t\r]/.test(value)) return value;
+  if (typeof value !== "string" || !/^[=+\-@\t\r\n]/.test(value)) return value;
   if (/^\+[\d\s().-]+$/.test(value) || /^-\d+([.,]\d+)?$/.test(value) || /^@[\w.]+$/.test(value)) return value;
   return `'${value}`;
 }

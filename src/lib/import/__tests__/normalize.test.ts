@@ -188,3 +188,9 @@ describe("parseRow", () => {
     expect(findMember("Ali", [{ id: 1, name: "Ali A" }, { id: 2, name: "Ali B" }])).toBeUndefined();
   });
 });
+
+describe("csv formula escaping", () => {
+  it.each(["=1+1", "\t=1+1", "\r=1+1", "\n=1+1", "+1+1", "-2-3", "@SUM(A1)"])("escapes %j", (value) => {
+    expect(toCsv(["a"], [[value]])).toContain(`'${value}`);
+  });
+});

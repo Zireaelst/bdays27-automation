@@ -81,6 +81,8 @@ launchctl bootout gui/$(id -u)/com.bdays27.digest     # kaldırmak için
 - Mac 08:30'da uykudaysa iş uyanınca çalışır; tamamen kapalıysa o gün atlanır.
 - Log'da `npm: command not found` görürseniz (nvm gibi kurulumlar), `npm run digest` yerine `which npm` çıktısındaki tam yolu kullanın ve `node`'un klasörünü `PATH`'e ekleyin.
 
+> Not: Aynı yöntemle günlük yedek de zamanlanabilir. Ayrı bir plist (örn. `com.bdays27.backup`) oluşturup komutu `npm run db:backup` yapmanız yeterli. Ayrıntılar README'deki "Yedekleme" bölümünde.
+
 ## 5. Bot komutları (webhook)
 
 Komutlar: `/bugun`, `/gecikenler`, `/gorevler`, `/ara <isim>`.

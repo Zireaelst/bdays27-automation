@@ -1,4 +1,5 @@
 "use server";
+import { requireAuth } from "@/lib/auth/require";
 
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -24,6 +25,7 @@ function findLead(leadId: number) {
 const sentSchema = z.object({ leadId: id, channel: z.enum(CHANNELS), contactId: id.optional(), subject: optionalText, summary: optionalText });
 
 export async function markSent(formData: FormData) {
+  await requireAuth();
   const input = sentSchema.parse(Object.fromEntries(formData));
   const lead = findLead(input.leadId);
   const contact = input.contactId ? db.select().from(contacts).where(and(eq(contacts.id, input.contactId), eq(contacts.leadId, lead.id))).get() : undefined;
@@ -41,6 +43,7 @@ export async function markSent(formData: FormData) {
 }
 
 export async function markReplied(formData: FormData) {
+  await requireAuth();
   const input = z.object({ leadId: id, channel: z.enum(CHANNELS) }).parse(Object.fromEntries(formData));
   findLead(input.leadId);
   recordTouchpoint({ leadId: input.leadId, channel: input.channel, direction: "inbound", summary: "Dönüş geldi" });
@@ -48,6 +51,7 @@ export async function markReplied(formData: FormData) {
 }
 
 export async function snooze(formData: FormData) {
+  await requireAuth();
   const input = z.object({ leadId: id, days: z.coerce.number().int().min(1).max(90) }).parse(Object.fromEntries(formData));
   findLead(input.leadId);
   const now = new Date();
@@ -59,6 +63,7 @@ export async function snooze(formData: FormData) {
 
 /** "Cevap yok": close out every pending outbound message of the lead. */
 export async function markNoReply(formData: FormData) {
+  await requireAuth();
   const { leadId } = z.object({ leadId: id }).parse(Object.fromEntries(formData));
   findLead(leadId);
   const updated = db

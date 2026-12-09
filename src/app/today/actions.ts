@@ -1,6 +1,7 @@
 "use server";
+import { requireAuth } from "@/lib/auth/require";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -15,6 +16,7 @@ function refresh(leadId: number | null, extra: string) {
 }
 
 export async function completeTask(formData: FormData) {
+  await requireAuth();
   const task = db.update(tasks).set({ status: "done", completedAt: nowIso() }).where(eq(tasks.id, parseId(formData))).returning().get();
   if (!task) return;
   logActivity({ leadId: task.leadId, entityType: "task", entityId: task.id, action: "updated", details: { status: "done" } });
@@ -22,6 +24,7 @@ export async function completeTask(formData: FormData) {
 }
 
 export async function postponeTask(formData: FormData) {
+  await requireAuth();
   const now = new Date();
   const dueDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 18).toISOString();
   const task = db.update(tasks).set({ dueDate }).where(eq(tasks.id, parseId(formData))).returning().get();
@@ -31,6 +34,7 @@ export async function postponeTask(formData: FormData) {
 }
 
 export async function completeDeliverable(formData: FormData) {
+  await requireAuth();
   const item = db.update(deliverables).set({ status: "done" }).where(eq(deliverables.id, parseId(formData))).returning().get();
   if (!item) return;
   logActivity({ leadId: item.leadId, entityType: "deliverable", entityId: item.id, action: "updated", details: { status: "done" } });
@@ -38,8 +42,10 @@ export async function completeDeliverable(formData: FormData) {
 }
 
 export async function closeMeeting(formData: FormData) {
+  await requireAuth();
   const { id, status } = idSchema.extend({ status: z.enum(["done", "cancelled", "no_show"]) }).parse(Object.fromEntries(formData));
-  const meeting = db.update(meetings).set({ status }).where(eq(meetings.id, id)).returning().get();
+  // Only a planned meeting can be closed, so a stale tab cannot overwrite a recorded result.
+  const meeting = db.update(meetings).set({ status }).where(and(eq(meetings.id, id), eq(meetings.status, "planned"))).returning().get();
   if (!meeting) return;
   logActivity({ leadId: meeting.leadId, entityType: "meeting", entityId: meeting.id, action: "updated", details: { status } });
   refresh(meeting.leadId, "/meetings");

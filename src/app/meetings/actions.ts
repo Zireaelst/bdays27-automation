@@ -1,4 +1,5 @@
 "use server";
+import { requireAuth } from "@/lib/auth/require";
 import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -22,6 +23,7 @@ const meetingFields = z.object({
   attendees: optionalText,
 });
 export async function createMeeting(form: FormData) {
+  await requireAuth();
   return mutate(form, meetingFields, "/meetings", (values) => {
     const lead = db.select().from(leads).where(eq(leads.id, values.leadId)).get();
     if (!lead || lead.archived) throw new InputError("Aktif bir aday seçin.");
@@ -36,6 +38,7 @@ export async function createMeeting(form: FormData) {
   });
 }
 export async function finishMeeting(form: FormData) {
+  await requireAuth();
   const error = mutate(
     form,
     z.object({
@@ -63,6 +66,7 @@ export async function finishMeeting(form: FormData) {
   redirect("/meetings?tab=past#meeting-" + Number(form.get("id")));
 }
 export async function advanceLead(form: FormData) {
+  await requireAuth();
   return mutate(form, z.object({ id }), "/meetings", ({ id }) => {
     const row = db.select().from(meetings).where(eq(meetings.id, id)).get();
     if (!row || row.status !== "done") throw new InputError("Önce toplantıyı tamamlayın.");

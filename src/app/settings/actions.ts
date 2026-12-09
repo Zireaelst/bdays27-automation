@@ -1,4 +1,5 @@
 "use server";
+import { requireAuth } from "@/lib/auth/require";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { leads } from "@/lib/db/schema";
@@ -18,6 +19,7 @@ const schema = z.object({
   [K.eventDate]: z.iso.date("Geçerli bir etkinlik tarihi girin."),
 });
 export async function saveSettings(form: FormData) {
+  await requireAuth();
   return mutate(form, schema, "/settings", (values) => {
     let source: unknown;
     try {
