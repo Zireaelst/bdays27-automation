@@ -4,6 +4,7 @@ import { PageHeader, Button, Badge } from "@/components/ui/primitives";
 import { ProfileFields } from "@/components/leads/profile";
 import { Select,Disclosure } from "@/components/leads/fields";
 import { People,Engagement,FollowUp } from "@/components/leads/engagement";
+import { Sponsorship, Deliverables, Meetings, Tasks } from "@/components/leads/work";
 import { Timeline } from "@/components/leads/timeline";
 import { getLeadDetail } from "@/lib/queries/leads";
 import { LEAD_KIND_LABELS,PRIORITY_LABELS,STAGE_LABELS,stagesFor,type LeadKind,type Priority } from "@/lib/domain/constants";
@@ -23,6 +24,6 @@ export default async function Page({params}:{params:Promise<{id:string}>}) {
     {l.notes && <p className="whitespace-pre-line text-sm">{l.notes}</p>}
     <Disclosure title="Kaydı düzenle"><form action={updateLead.bind(null,l.id)} className="space-y-3"><ProfileFields lead={l} members={members}/><Button>Değişiklikleri kaydet</Button></form>
     <form action={archiveLead.bind(null,l.id,!l.archived)} className="mt-3"><Button variant="secondary">{l.archived?"Arşivden çıkar":"Kaydı arşivle"}</Button></form></Disclosure></div>
-    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"><div className="min-w-0 space-y-4"><Engagement detail={detail}/><People detail={detail}/></div>
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"><div className="min-w-0 space-y-4"><Engagement detail={detail}/><People detail={detail}/>{kind==="sponsor" && <Sponsorship detail={detail}/>}<Deliverables detail={detail}/><Meetings detail={detail}/><Tasks detail={detail}/></div>
     <div className="min-w-0 space-y-4"><FollowUp detail={detail}/><Timeline detail={detail}/></div></div></>;
 }

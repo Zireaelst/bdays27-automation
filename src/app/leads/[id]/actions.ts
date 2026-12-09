@@ -2,8 +2,8 @@
 import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { leads, contacts, touchpoints } from "@/lib/db/schema";
-import { CHANNELS,DIRECTIONS,STAGE_LABELS } from "@/lib/domain/constants";
+import { leads, contacts, touchpoints, sponsorships, meetings, tasks, deliverables } from "@/lib/db/schema";
+import { CHANNELS,DIRECTIONS,STAGE_LABELS,SPONSOR_TIERS,CURRENCIES,PAYMENT_STATUSES,CONTRACT_STATUSES,DELIVERABLE_DIRECTIONS,WORK_STATUSES } from "@/lib/domain/constants";
 import { changeStage,recordTouchpoint,snoozeFollowUp,refreshLeadDerived,logActivity,nowIso } from "@/lib/services/core";
 import { leadSchema, contactSchema, values, mutate, idSchema, nullableId, optionalText, localTime, requiredText } from "@/components/leads/mutations";
 
@@ -79,4 +79,43 @@ export async function setIntervalDays(id:number,f:FormData) {
   const days=nullableId.parse(f.get("days"));
   mutate(id,()=>{db.update(leads).set({followUpIntervalDays:days}).where(eq(leads.id,id)).run();
     refreshLeadDerived(id); logActivity({leadId:id,entityType:"lead",entityId:id,action:"interval_changed",details:{days}});});
+}
+
+const money=z.preprocess(v=>v===""?null:v,z.coerce.number().finite().nonnegative().nullable());
+const dueDate=z.union([z.iso.date(),z.literal("")]).transform(v=>v||null);
+
+export async function saveSponsorship(id:number,f:FormData) {
+  const patch=z.object({tier:z.union([z.enum(SPONSOR_TIERS),z.literal("")]).transform(v=>v||null),
+    currency:z.enum(CURRENCIES),proposedAmount:money,agreedAmount:money,paidAmount:money,
+    paymentStatus:z.enum(PAYMENT_STATUSES),contractStatus:z.enum(CONTRACT_STATUSES),expectations:optionalText}).parse(values(f));
+  mutate(id,lead=>{
+    if(lead.kind!=="sponsor") throw new Error("Sponsorluk yalnızca sponsor kayıtlarında kullanılabilir.");
+    const saved=db.insert(sponsorships).values({...patch,leadId:id}).onConflictDoUpdate({target:sponsorships.leadId,set:{...patch,updatedAt:nowIso()}}).returning().get();
+    logActivity({leadId:id,entityType:"sponsorship",entityId:saved.id,action:"updated"});
+  });
+}
+export async function addDeliverable(id:number,f:FormData) {
+  const data=z.object({direction:z.enum(DELIVERABLE_DIRECTIONS),title:requiredText,dueDate,ownerId:nullableId}).parse(values(f));
+  mutate(id,()=>{const row=db.insert(deliverables).values({...data,leadId:id}).returning().get();
+    logActivity({leadId:id,entityType:"deliverable",entityId:row.id,action:"created",details:{title:row.title}});});
+}
+export async function setDeliverable(id:number,item:number,f:FormData) {
+  const status=z.enum(WORK_STATUSES).parse(f.get("status"));
+  mutate(id,()=>{const row=db.update(deliverables).set({status}).where(and(eq(deliverables.id,idSchema.parse(item)),eq(deliverables.leadId,id))).returning().get();
+    if(row) logActivity({leadId:id,entityType:"deliverable",entityId:row.id,action:"status_changed",details:{title:row.title,status}});});
+}
+export async function addMeeting(id:number,f:FormData) {
+  const data=z.object({title:requiredText,scheduledAt:localTime,attendees:optionalText,link:z.union([z.httpUrl(),z.literal("")]).transform(v=>v||null)}).parse(values(f));
+  mutate(id,()=>{const row=db.insert(meetings).values({...data,leadId:id}).returning().get();
+    logActivity({leadId:id,entityType:"meeting",entityId:row.id,action:"created",details:{title:row.title}});});
+}
+export async function finishMeeting(id:number,item:number,f:FormData) {
+  const outcome=requiredText.parse(f.get("outcome"));
+  mutate(id,()=>{const row=db.update(meetings).set({status:"done",outcome}).where(and(eq(meetings.id,idSchema.parse(item)),eq(meetings.leadId,id),eq(meetings.status,"planned"))).returning().get();
+    if(row) logActivity({leadId:id,entityType:"meeting",entityId:row.id,action:"done",details:{title:row.title}});});
+}
+export async function addTask(id:number,f:FormData) {
+  const data=z.object({title:requiredText,assigneeId:nullableId,dueDate}).parse(values(f));
+  mutate(id,()=>{const row=db.insert(tasks).values({...data,leadId:id}).returning().get();
+    logActivity({leadId:id,entityType:"task",entityId:row.id,action:"created",details:{title:row.title}});});
 }
