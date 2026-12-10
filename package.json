@@ -12,7 +12,7 @@
     "db:seed": "tsx scripts/seed.ts",
     "db:reset": "rm -f data/app.db* && npm run db:migrate && npm run db:seed",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "digest": "tsx scripts/digest.ts",
     "telegram:setup": "tsx scripts/telegram-setup.ts",
     "smoke": "tsx scripts/smoke.ts",
