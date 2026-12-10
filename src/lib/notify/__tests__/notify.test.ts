@@ -9,8 +9,10 @@ import { GET } from "@/app/api/cron/digest/route";
 import { POST } from "@/app/api/telegram/webhook/route";
 import { createDb, db as singleton, type DB } from "@/lib/db";
 import * as s from "@/lib/db/schema";
+import { recordTouchpoint } from "@/lib/services/core";
 import { handleCommand } from "../commands";
 import { sendEmail } from "../email";
+import { followUpKeyboard } from "../followup-buttons";
 import { sendDailyDigest } from "../send";
 import { sendTelegram, splitMessage } from "../telegram";
 
@@ -78,23 +80,24 @@ describe("sendDailyDigest", () => {
 describe("bot commands", () => {
   it("finds a lead ignoring Turkish diacritics and escapes output", () => {
     db.insert(s.leads).values({ kind: "speaker", name: "Selin Aydın <x>" }).run();
-    const reply = handleCommand("/ara aydin", { db });
+    const [{ text: reply }] = handleCommand("/ara aydin", { db });
     expect(reply).toContain("Selin Aydın &lt;x&gt;");
     expect(reply).toContain("Henüz temas yok");
   });
   it("accepts the @botname suffix and falls back to help", () => {
-    expect(handleCommand("/gorevler@my_bot", { db })).toContain("Açık görev yok");
-    expect(handleCommand("merhaba", { db })).toContain("/bugun");
+    expect(handleCommand("/gorevler@my_bot", { db })[0].text).toContain("Açık görev yok");
+    expect(handleCommand("merhaba", { db })[0].text).toContain("/yazdim");
   });
 });
 
 describe("webhook route", () => {
-  const call = (secret: string, chatId: number) =>
+  let updateId = 0;
+  const call = (secret: string, chatId: number, id = ++updateId) =>
     POST(
       new Request("http://x/api/telegram/webhook", {
         method: "POST",
         headers: { "x-telegram-bot-api-secret-token": secret },
-        body: JSON.stringify({ message: { text: "/gecikenler", chat: { id: chatId } } }),
+        body: JSON.stringify({ update_id: id, message: { text: "/gecikenler", chat: { id: chatId } } }),
       }),
     );
 
@@ -108,8 +111,31 @@ describe("webhook route", () => {
     vi.stubEnv("TELEGRAM_WEBHOOK_SECRET", "hook");
     expect((await call("hook", 99)).status).toBe(200);
     expect(fetchMock).not.toHaveBeenCalled();
-    expect((await call("hook", 42)).status).toBe(200);
+    expect((await call("hook", 42, 500)).status).toBe(200);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    // A redelivered update is not processed again.
+    expect((await call("hook", 42, 500)).status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs a button tap, answers it and removes the keyboard", async () => {
+    configureTelegram();
+    vi.stubEnv("TELEGRAM_WEBHOOK_SECRET", "hook");
+    const lead = singleton.insert(s.leads).values({ kind: "sponsor", name: "Tap" }).returning().get();
+    recordTouchpoint({ leadId: lead.id, channel: "email", direction: "outbound", occurredAt: "2020-01-01T00:00:00.000Z" }, singleton);
+    const next = singleton.select().from(s.leads).all().find((l) => l.id === lead.id)!.nextFollowUpAt!;
+    const data = followUpKeyboard(lead.id, next)[0][1].callback_data;
+    const tap = (id: number) =>
+      POST(
+        new Request("http://x/api/telegram/webhook", {
+          method: "POST",
+          headers: { "x-telegram-bot-api-secret-token": "hook" },
+          body: JSON.stringify({ update_id: id, callback_query: { id: "cb", data, message: { message_id: 7, chat: { id: 42 } } } }),
+        }),
+      );
+    await tap(900);
+    expect(fetchMock.mock.calls.map(([url]) => String(url).split("/").pop())).toEqual(["answerCallbackQuery", "editMessageReplyMarkup", "sendMessage"]);
+    expect(singleton.select().from(s.touchpoints).all().filter((t) => t.leadId === lead.id)).toHaveLength(2);
   });
 });
 

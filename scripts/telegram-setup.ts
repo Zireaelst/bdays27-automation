@@ -28,7 +28,7 @@ async function main() {
     throw new Error("TELEGRAM_WEBHOOK_SECRET gerekli (yalnızca A-Z, a-z, 0-9, _ ve -). Örn: openssl rand -hex 32");
   }
   const url = `${appUrl.replace(/\/+$/, "")}/api/telegram/webhook`;
-  await api("setWebhook", { url, secret_token: secret, allowed_updates: ["message"] });
+  await api("setWebhook", { url, secret_token: secret, allowed_updates: ["message", "callback_query"] });
   console.log("Webhook ayarlandı:", url);
 }
 
