@@ -1,3 +1,4 @@
+import { sendOverdueTaskAlert } from "@/lib/notify/alerts";
 import { secretMatches } from "@/lib/notify/auth";
 import { sendDailyDigest } from "@/lib/notify/send";
 
@@ -10,6 +11,7 @@ export async function GET(request: Request) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
   const reports = await sendDailyDigest();
-  const failed = reports.some((r) => r.outcome === "failed");
-  return Response.json({ ok: !failed, reports }, { status: failed ? 502 : 200 });
+  const taskAlert = await sendOverdueTaskAlert();
+  const failed = taskAlert.outcome === "failed" || reports.some((r) => r.outcome === "failed");
+  return Response.json({ ok: !failed, reports, taskAlert }, { status: failed ? 502 : 200 });
 }
