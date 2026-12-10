@@ -94,7 +94,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     <>
       <PageHeader title="Görevler" subtitle={rows.length + " görev"} />
       <div className="space-y-4">
-        <Disclosure title="Görev ekle" open={Boolean(param(p, "newLead"))}>
+        <Disclosure title="Görev ekle" open={Boolean(param(p, "newLead")) || param(p, "new") === "1"}>
           <TaskForm members={members} leads={leads} newLead={param(p, "newLead")} />
         </Disclosure>
         <Card>
@@ -127,7 +127,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
             </h2>
             <div className="space-y-2">
               {group.map((t) => (
-                <Card key={t.id} className="space-y-3">
+                <Card key={t.id} id={`task-${t.id}`} className="scroll-mt-20 space-y-3 target:ring-2 target:ring-teal-600">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="font-semibold">{t.title}</h3>
                     <div className="flex gap-2">

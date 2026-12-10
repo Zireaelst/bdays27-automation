@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Sidebar } from "@/components/shell/sidebar";
+import { cookies } from "next/headers";
+import { getAuthConfig } from "@/lib/auth/config";
+import { verifySession, SESSION_COOKIE } from "@/lib/auth/session";
+import { navCounts } from "@/lib/queries/ops";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin", "latin-ext"] });
@@ -14,12 +18,14 @@ export const metadata: Metadata = {
   description: "Blockchain Days 2027 sponsor & speaker outreach dashboard",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const auth = getAuthConfig();
+  const signedIn = !auth || (await verifySession((await cookies()).get(SESSION_COOKIE)?.value, auth.secret));
   return (
     <html lang="tr" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="min-h-full flex bg-background text-foreground">
-        <Sidebar />
-        <main className="flex-1 min-w-0 p-6 lg:p-8">{children}</main>
+      <body className="min-h-full flex flex-col md:flex-row bg-background text-foreground">
+        {signedIn && <Sidebar counts={navCounts()} />}
+        <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">{children}</main>
       </body>
     </html>
   );
