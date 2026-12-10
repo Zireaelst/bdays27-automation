@@ -24,6 +24,13 @@ bugun - Bugünün özeti
 gecikenler - Geciken follow-up'lar
 gorevler - Açık görevler
 ara - Kayıt ara: /ara isim
+yazdim - Mesaj gönderdim: /yazdim isim kanal
+donus - Dönüş geldi: /donus isim
+ertele - Ertele: /ertele isim gün
+gorev - Görev ata: /gorev üye metin
+tamam - Görevi tamamla: /tamam no
+sec - Listeden seç: /sec numara
+yardim - Komut listesi
 ```
 
 ## 2. Chat id'yi bulma
@@ -41,6 +48,10 @@ npm run digest -- --dry-run   # yalnızca ekrana yazar
 npm run digest                # gönderir (kanal başına günde bir kez)
 npm run digest -- --force     # bugün gönderilmiş olsa da tekrar gönderir
 ```
+
+### Geciken görev uyarısı
+
+`npm run digest` (ve `/api/cron/digest`) özetten sonra, son tarihi geçmiş açık görevler için kısa bir Telegram uyarısı da gönderir. Her görev **günde en fazla bir kez** uyarılır (`overdue_task:<görev no>:YYYY-MM-DD`); `--force` bu sınırı etkilemez. Komutu gün içinde tekrar çalıştırırsanız yalnızca henüz bildirilmemiş görevler gelir.
 
 Gönderimler `notifications` tablosunda `daily_digest:YYYY-MM-DD:<kanal>` anahtarıyla tutulur. Başarısız gönderim kaydedilmez, bir sonraki çalıştırmada tekrar denenir.
 
@@ -83,7 +94,31 @@ launchctl bootout gui/$(id -u)/com.bdays27.digest     # kaldırmak için
 
 ## 5. Bot komutları (webhook)
 
-Komutlar: `/bugun`, `/gecikenler`, `/gorevler`, `/ara <isim>`.
+### Komutlar
+
+| Komut | Ne yapar | Örnek |
+|---|---|---|
+| `/bugun` | Günlük özet | |
+| `/gecikenler` | Geciken follow-up'lar, her biri düğmeli | |
+| `/gorevler` | Açık görevler, numaralarıyla | |
+| `/ara <isim>` | Kayıt bilgisi ve son temas | `/ara aydin` |
+| `/yazdim <isim> <kanal>` | Giden mesaj kaydeder; daha önce yazılmışsa follow-up sayılır | `/yazdim kite wa` |
+| `/donus <isim> [kanal]` | Gelen cevabı kaydeder; kanal yoksa son yazdığınız kanal | `/donus polar` |
+| `/ertele <isim> <gün>` | Follow-up'ı 1–90 gün erteler | `/ertele atlas 7` |
+| `/gorev <üye> <metin> [YYYY-MM-DD]` | Ekip üyesine görev açar | `/gorev mert bio iste 2027-01-15` |
+| `/tamam <no>` | Görevi tamamlar | `/tamam 12` |
+| `/sec <n>` | Son sorulan listeden seçer (10 dakika geçerli) | `/sec 2` |
+| `/yardim` | Komut listesi | |
+
+Kanallar: `mail` / `e-posta`, `wa` / `whatsapp`, `tg` / `telegram`, `li` / `linkedin`, `x`, `tel`.
+
+**İsim eşleştirme:** büyük/küçük harf ve Türkçe karakter fark etmez; kayıt adı, şirket ve kişi adlarında aranır. Birden fazla kayıt uyarsa ya da isim yalnızca yazım hatasıyla eşleşiyorsa bot numaralı liste gönderir, hiçbir şey kaydetmeden `/sec` bekler.
+
+**Düğmeler:** `/gecikenler` yanıtındaki "Yazdım (e-posta)", "Yazdım (WA)", "Dönüş geldi" ve "3 gün ertele" tek dokunuşla kayıt yapar. Kayıt sonradan değiştiyse eski düğme işlem yapmaz.
+
+### Kurulum
+
+Webhook'u daha önce kurduysanız düğmelerin çalışması için `npm run telegram:setup` komutunu **bir kez daha** çalıştırın (`callback_query` güncellemeleri artık gerekli).
 
 Telegram'ın uygulamaya ulaşabilmesi için **herkese açık bir https adresi** gerekir (deploy ya da `cloudflared tunnel --url http://localhost:3000` gibi bir tünel). Tünel tüm paneli internete açar: önce `APP_PASSWORD` ile girişi etkinleştirin.
 
