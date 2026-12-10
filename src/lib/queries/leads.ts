@@ -99,3 +99,9 @@ export function getLeadDetail(id: number) {
   };
 }
 export type Detail = NonNullable<ReturnType<typeof getLeadDetail>>;
+
+export function getDuplicateCandidates() {
+  const rows=db.select({leadId:contacts.leadId,email:contacts.email,phone:contacts.phone,whatsapp:contacts.whatsapp,telegram:contacts.telegram}).from(contacts).all();
+  const people=Map.groupBy(rows,c=>c.leadId);
+  return db.select({id:leads.id,name:leads.name,archived:leads.archived}).from(leads).all().map(l=>({...l,contacts:people.get(l.id)??[]}));
+}

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader, Button, Badge } from "@/components/ui/primitives";
 import { ProfileFields } from "@/components/leads/profile";
-import { Select, Disclosure } from "@/components/leads/fields";
+import { Select, Disclosure, Panel } from "@/components/leads/fields";
 import { People, Engagement, FollowUp } from "@/components/leads/engagement";
 import {
   Sponsorship,
@@ -11,7 +11,10 @@ import {
   Tasks,
 } from "@/components/leads/work";
 import { Timeline } from "@/components/leads/timeline";
-import { getLeadDetail } from "@/lib/queries/leads";
+import { findDuplicates } from "@/components/leads/duplicates";
+import { DuplicateList } from "@/components/leads/duplicate-list";
+import { statusSummary } from "@/components/leads/summary";
+import { getLeadDetail, getDuplicateCandidates } from "@/lib/queries/leads";
 import {
   LEAD_KIND_LABELS,
   PRIORITY_LABELS,
@@ -33,6 +36,7 @@ export default async function Page({
   if (!detail) notFound();
   const { lead: l, members } = detail,
     kind = l.kind as LeadKind;
+  const matches=findDuplicates({id:l.id,name:l.name,contacts:detail.people},getDuplicateCandidates());
   const owner = members.find((m) => m.id === l.ownerId)?.name ?? "Atanmamış";
   return (
     <>
@@ -46,6 +50,7 @@ export default async function Page({
         title={l.name}
         subtitle={[l.company, l.title].filter(Boolean).join(" · ")}
       />
+      <p className="mb-4 text-sm leading-relaxed"><strong>Durum özeti</strong> · {statusSummary(detail,new Date())}</p>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Link href={"/pipeline/" + kind}>
           <Badge tone="violet">{LEAD_KIND_LABELS[kind]}</Badge>
@@ -101,6 +106,7 @@ export default async function Page({
         </div>
         <div className="min-w-0 space-y-4">
           <FollowUp detail={detail} />
+          <Panel title="Olası kopyalar"><DuplicateList matches={matches}/></Panel>
           <Timeline detail={detail} />
         </div>
       </div>

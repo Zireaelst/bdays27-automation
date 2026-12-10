@@ -14,6 +14,7 @@ import { fmtDate } from "@/lib/format";
 import type { LeadRow } from "@/lib/queries/leads";
 import { param, queryLink, sorts, urgencyLabels, type Params } from "./filter";
 import { channelMarks, contactLinks } from "./channels";
+import { SelectAll, SelectRow } from "./selection";
 
 export function Channels({ person }: { person?: Contact }) {
   return (
@@ -55,10 +56,13 @@ export function LeadTable({
   rows,
   path = "/leads",
   params = {},
+  selectable = false,
 }: {
   rows: LeadRow[];
   path?: string;
   params?: Params;
+  /** Adds checkboxes; the table must then sit inside <BulkSelection>. */
+  selectable?: boolean;
 }) {
   if (!rows.length) return <EmptyState>Eşleşen kayıt bulunamadı.</EmptyState>;
   return (
@@ -66,6 +70,11 @@ export function LeadTable({
       <table className="w-full text-left text-sm">
         <thead className="bg-current/5 text-xs">
           <tr>
+            {selectable && (
+              <th className="w-8 p-3">
+                <SelectAll />
+              </th>
+            )}
             {Object.entries(sorts).map(([k, v]) => {
               const active = (param(params, "sort") || "name") === k;
               return (
@@ -99,6 +108,11 @@ export function LeadTable({
               key={l.id}
               className="border-t border-current/10 align-top hover:bg-current/[.025]"
             >
+              {selectable && (
+                <td className="p-3">
+                  <SelectRow id={l.id} name={l.name} />
+                </td>
+              )}
               <td className="min-w-48 p-3">
                 <Link
                   className="font-semibold hover:underline"

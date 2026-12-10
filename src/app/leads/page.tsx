@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PageHeader, Button, Card } from "@/components/ui/primitives";
 import { Field, Select, linkButton } from "@/components/leads/fields";
 import { LeadTable } from "@/components/leads/table";
+import { BulkSelection } from "@/components/leads/selection";
 import {
   selectRows,
   param,
@@ -12,6 +13,7 @@ import {
   LEAD_KIND_LABELS,
   PRIORITY_LABELS,
   STAGE_LABELS,
+  type LeadKind,
 } from "@/lib/domain/constants";
 import { getLeadRows, listMembers } from "@/lib/queries/leads";
 
@@ -26,6 +28,7 @@ export default async function Page({
   const tags = [...new Set(all.flatMap((r) => r.lead.tags))].sort((a, b) =>
     a.localeCompare(b, "tr"),
   );
+  const members = listMembers();
   const filters = [
     ["kind", "Tür", LEAD_KIND_LABELS],
     ["stage", "Aşama", STAGE_LABELS],
@@ -34,7 +37,7 @@ export default async function Page({
       "Sorumlu",
       {
         none: "Atanmamış",
-        ...Object.fromEntries(listMembers().map((m) => [m.id, m.name])),
+        ...Object.fromEntries(members.map((m) => [m.id, m.name])),
       },
     ],
     ["priority", "Öncelik", PRIORITY_LABELS],
@@ -89,7 +92,13 @@ export default async function Page({
           </div>
         </form>
       </Card>
-      <LeadTable rows={rows} params={p} />
+      <BulkSelection
+        rows={rows.map(({ lead }) => ({ id: lead.id, kind: lead.kind as LeadKind }))}
+        members={members}
+        tags={tags}
+      >
+        <LeadTable rows={rows} params={p} selectable />
+      </BulkSelection>
     </>
   );
 }
