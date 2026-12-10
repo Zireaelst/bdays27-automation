@@ -5,10 +5,24 @@ import { findDuplicates, type Duplicate } from "@/components/leads/duplicates";
 import { getDuplicateCandidates } from "@/lib/queries/leads";
 import { z } from "zod";
 import { redirect } from "next/navigation";
+import { eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { leads, contacts } from "@/lib/db/schema";
+import { leads, contacts, teamMembers } from "@/lib/db/schema";
 import { LEAD_KINDS } from "@/lib/domain/constants";
-import { logActivity } from "@/lib/services/core";
+import {
+  changeStage,
+  logActivity,
+  nowIso,
+  refreshLeadDerived,
+} from "@/lib/services/core";
+import {
+  addTag,
+  bulkMessage,
+  bulkSchema,
+  removeTag,
+  sharedKind,
+  type BulkInput,
+} from "@/components/leads/bulk";
 import {
   leadSchema,
   contactSchema,
@@ -67,4 +81,53 @@ export async function createLead(_previous:CreateWarning|null,form: FormData):Pr
   if(typeof result!=="number") return result;
   invalidate(result, kind);
   redirect("/leads/" + result);
+}
+
+export async function bulkUpdate(raw: BulkInput): Promise<string> {
+  await requireAuth();
+  const input = bulkSchema.parse(raw);
+  const { rows, updated } = db.transaction(() => {
+    const rows = db.select().from(leads).where(inArray(leads.id, input.ids)).all();
+    if (rows.length !== input.ids.length) throw new Error("Kayıt bulunamadı.");
+    if (input.action === "stage" && !sharedKind(rows))
+      throw new Error("Aşama yalnızca aynı türdeki kayıtlarda değiştirilebilir.");
+    if (
+      input.action === "owner" &&
+      input.ownerId !== null &&
+      !db.select().from(teamMembers).where(eq(teamMembers.id, input.ownerId)).get()?.active
+    )
+      throw new Error("Sorumlu bulunamadı.");
+
+    let updated = 0;
+    for (const lead of rows) {
+      const write = (patch: Partial<typeof leads.$inferInsert>) =>
+        db.update(leads).set({ ...patch, updatedAt: nowIso() }).where(eq(leads.id, lead.id)).run();
+      const log = (action: string, details?: Record<string, unknown>) =>
+        logActivity({ leadId: lead.id, entityType: "lead", entityId: lead.id, action, details });
+      if (input.action === "owner") {
+        if (lead.ownerId === input.ownerId) continue;
+        write({ ownerId: input.ownerId });
+        log("updated", { ownerId: input.ownerId });
+      } else if (input.action === "stage") {
+        if (lead.stage === input.stage) continue;
+        // changeStage validates the stage for the kind and logs the activity.
+        changeStage(lead.id, input.stage);
+      } else if (input.action === "archive") {
+        if (lead.archived === input.archived) continue;
+        write({ archived: input.archived });
+        refreshLeadDerived(lead.id);
+        log(input.archived ? "archived" : "restored");
+      } else {
+        const change = input.action === "addTag" ? addTag : removeTag;
+        const tags = change(lead.tags, input.tag);
+        if (tags === lead.tags) continue;
+        write({ tags });
+        log("updated", { [input.action]: input.tag });
+      }
+      updated++;
+    }
+    return { rows, updated };
+  });
+  for (const lead of rows) invalidate(lead.id, lead.kind);
+  return bulkMessage(updated, rows.length);
 }
