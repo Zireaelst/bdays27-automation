@@ -1,7 +1,19 @@
-body:has(.agenda-print) > :is(aside, header) { display: none; }
+body:has(.agenda-print) > :is(aside, header) {
+  display: none;
+}
 @media print {
-  body:has(.agenda-print) { display: block; background: white; color: black; }
-  body:has(.agenda-print) main { padding: 0; }
-  .agenda-print .program-card { break-inside: avoid; }
-  .agenda-print h2 { break-after: avoid; }
+  body:has(.agenda-print) {
+    display: block;
+    background: white;
+    color: black;
+  }
+  body:has(.agenda-print) main {
+    padding: 0;
+  }
+  .agenda-print .program-card {
+    break-inside: avoid;
+  }
+  .agenda-print h2 {
+    break-after: avoid;
+  }
 }

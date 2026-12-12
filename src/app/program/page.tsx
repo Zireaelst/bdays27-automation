@@ -8,6 +8,15 @@ import "./print.css";
 export default async function Page({ searchParams }: PageProps<"/program">) {
   const print = (await searchParams).print === "1";
   const items = agenda();
-  const eventDay = getSetting(SETTING_KEYS.eventDate) || dayKey(items.find(s => s.startsAt)?.startsAt ?? new Date());
-  return <Agenda items={items} choices={print ? [] : programChoices()} eventDay={eventDay} print={print} />;
+  const eventDay =
+    getSetting(SETTING_KEYS.eventDate) ||
+    dayKey(items.find((s) => s.startsAt)?.startsAt ?? new Date());
+  return (
+    <Agenda
+      items={items}
+      choices={print ? [] : programChoices()}
+      eventDay={eventDay}
+      print={print}
+    />
+  );
 }
