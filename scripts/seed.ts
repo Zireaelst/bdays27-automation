@@ -9,7 +9,7 @@ const day = 86400000;
 const ago = (d: number) => new Date(Date.now() - d * day).toISOString();
 const ahead = (d: number) => new Date(Date.now() + d * day).toISOString();
 
-for (const t of [s.notifications, s.activityLog, s.tasks, s.meetings, s.deliverables, s.sponsorships, s.touchpoints, s.contacts, s.leads, s.templates, s.teamMembers, s.settings]) db.delete(t).run();
+for (const t of [s.notifications, s.activityLog, s.sessionSpeakers, s.sessions, s.speakerLogistics, s.tasks, s.meetings, s.deliverables, s.tierDeliverableTemplates, s.sponsorships, s.touchpoints, s.contacts, s.leads, s.templates, s.teamMembers, s.settings]) db.delete(t).run();
 
 const members = db.insert(s.teamMembers).values([
   { name: "Ben (Owner)", role: "Organizatör" },
@@ -98,6 +98,41 @@ db.insert(s.templates).values([
   { name: "Speaker follow-up (EN)", channel: "email", language: "en", leadKind: "speaker", purpose: "follow_up", subject: "Speaking at Blockchain Days 2027", body: "Hi {{name}},\n\nWe'd love to have you on stage at Blockchain Days 2027. Any chance you had a look at the invitation?\n\nThanks,\n{{owner}}" },
   { name: "Kısa hatırlatma (TR)", channel: "short", language: "tr", leadKind: null, purpose: "follow_up", body: "Selam {{name}} 👋 Blockchain Days 2027 ile ilgili mailime göz atabildin mi? Müsaitsen kısaca konuşalım." },
   { name: "Quick nudge (EN)", channel: "short", language: "en", leadKind: null, purpose: "follow_up", body: "Hey {{name}} 👋 just bumping my email about Blockchain Days 2027 — open to a quick chat?" },
+]).run();
+
+// Sponsor tier checklist presets (applied when a sponsor is won).
+const tierPresets: Record<string, [("from_them" | "from_us"), string, number | null][]> = {
+  title: [["from_them", "Vektörel logo + marka rehberi", 60], ["from_them", "Keynote konuşmacı bilgisi", 45], ["from_them", "Stand tasarımı onayı", 30], ["from_us", "Sözleşme", null], ["from_us", "Fatura", null], ["from_us", "Ana sahne branding mockup", 30], ["from_us", "10 VIP bilet", 14]],
+  platinum: [["from_them", "Vektörel logo", 60], ["from_them", "Konuşmacı bilgisi", 45], ["from_them", "Stand tasarımı onayı", 30], ["from_us", "Sözleşme", null], ["from_us", "Fatura", null], ["from_us", "6 VIP bilet", 14]],
+  gold: [["from_them", "Vektörel logo", 45], ["from_them", "Panel konuşmacısı bilgisi", 30], ["from_us", "Sözleşme", null], ["from_us", "Fatura", null], ["from_us", "4 bilet", 14]],
+  silver: [["from_them", "Vektörel logo", 45], ["from_us", "Sözleşme", null], ["from_us", "Fatura", null], ["from_us", "2 bilet", 14]],
+  bronze: [["from_them", "Vektörel logo", 45], ["from_us", "Fatura", null], ["from_us", "1 bilet", 14]],
+  community: [["from_them", "Logo", 45], ["from_us", "Topluluk duyurusu", 21]],
+};
+db.insert(s.tierDeliverableTemplates).values(
+  Object.entries(tierPresets).flatMap(([tier, items]) => items.map(([direction, title, daysBeforeEvent], i) => ({ tier, direction, title, daysBeforeEvent, sortOrder: i }))),
+).run();
+
+// Agenda + speaker logistics (event day from settings: 2027-05-15, times in UTC).
+const at = (hhmm: string) => `2027-05-15T${hhmm}:00.000Z`;
+const sessions = db.insert(s.sessions).values([
+  { title: "Açılış keynote", format: "keynote", stage: "Ana sahne", startsAt: at("07:00"), durationMin: 30, status: "confirmed", sponsorLeadId: ids["Orbit Exchange"] },
+  { title: "ZK proofs in practice", format: "talk", stage: "Ana sahne", startsAt: at("07:40"), durationMin: 25, status: "confirmed" },
+  { title: "Türkiye'de tokenizasyon", format: "talk", stage: "Sahne 2", startsAt: at("08:00"), durationMin: 25, status: "confirmed" },
+  { title: "L2 ölçeklenme paneli", format: "panel", stage: "Ana sahne", startsAt: at("09:00"), durationMin: 45, status: "draft" },
+  { title: "DeFi araştırma workshop'u", format: "workshop", stage: "Workshop odası", startsAt: null, durationMin: 60, status: "draft" },
+]).returning().all();
+db.insert(s.sessionSpeakers).values([
+  { sessionId: sessions[1].id, leadId: ids["Dr. Selin Aydın"] },
+  { sessionId: sessions[2].id, leadId: ids["Emre Kaya"] },
+  { sessionId: sessions[3].id, leadId: ids["Marco Bianchi"] },
+  { sessionId: sessions[3].id, leadId: ids["Emre Kaya"], role: "moderator" },
+  { sessionId: sessions[4].id, leadId: ids["Yuki Tanaka"] },
+]).run();
+db.insert(s.speakerLogistics).values([
+  { leadId: ids["Dr. Selin Aydın"], city: "Ankara", arrivalAt: "2027-05-14T15:00:00.000Z", departureAt: "2027-05-16T10:00:00.000Z", arrivalInfo: "TK2141", hotel: "Demo Otel Taksim", checkIn: "2027-05-14", checkOut: "2027-05-16", travelCoveredBy: "us", hotelCoveredBy: "us" },
+  { leadId: ids["Emre Kaya"], city: "İstanbul", travelCoveredBy: "them", hotelCoveredBy: "them" },
+  { leadId: ids["Marco Bianchi"], city: "Milano", travelCoveredBy: "shared", hotelCoveredBy: "us", needsAirportPickup: true, dietary: "Vejetaryen" },
 ]).run();
 
 console.log(`seeded ${L.length} leads, ${members.length} members`);

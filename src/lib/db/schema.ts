@@ -119,8 +119,79 @@ export const deliverables = sqliteTable("deliverables", {
   dueDate: text("due_date"),
   ownerId: integer("owner_id").references(() => teamMembers.id, { onDelete: "set null" }),
   notes: text("notes"),
+  /** Set when generated from a sponsor tier template (prevents duplicates on re-apply). */
+  templateId: integer("template_id").references(() => tierDeliverableTemplates.id, { onDelete: "set null" }),
   createdAt: createdAt(),
 });
+
+/** Checklist presets per sponsor tier, applied when a sponsor is won. */
+export const tierDeliverableTemplates = sqliteTable("tier_deliverable_templates", {
+  id: id(),
+  tier: text("tier").notNull(), // SponsorTier
+  direction: text("direction").notNull(), // DeliverableDirection
+  title: text("title").notNull(),
+  /** Due date = event date minus this many days (null → no due date). */
+  daysBeforeEvent: integer("days_before_event"),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: createdAt(),
+});
+
+/** Agenda items (talks, panels, workshops...). */
+export const sessions = sqliteTable(
+  "sessions",
+  {
+    id: id(),
+    title: text("title").notNull(),
+    format: text("format").notNull().default("talk"), // SessionFormat
+    stage: text("stage"), // room / stage name
+    startsAt: text("starts_at"), // null → not scheduled yet
+    durationMin: integer("duration_min").notNull().default(30),
+    description: text("description"),
+    status: text("status").notNull().default("draft"), // SessionStatus
+    sponsorLeadId: integer("sponsor_lead_id").references(() => leads.id, { onDelete: "set null" }), // sponsored slot
+    notes: text("notes"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("sessions_starts_idx").on(t.startsAt)],
+);
+
+export const sessionSpeakers = sqliteTable(
+  "session_speakers",
+  {
+    id: id(),
+    sessionId: integer("session_id").notNull().references(() => sessions.id, { onDelete: "cascade" }),
+    leadId: integer("lead_id").notNull().references(() => leads.id, { onDelete: "cascade" }),
+    role: text("role").notNull().default("speaker"), // SessionRole
+  },
+  (t) => [uniqueIndex("session_speakers_uq").on(t.sessionId, t.leadId)],
+);
+
+/** Travel & hospitality for speaker leads (1:1). */
+export const speakerLogistics = sqliteTable(
+  "speaker_logistics",
+  {
+    id: id(),
+    leadId: integer("lead_id").notNull().references(() => leads.id, { onDelete: "cascade" }),
+    city: text("city"), // travelling from
+    arrivalAt: text("arrival_at"),
+    departureAt: text("departure_at"),
+    arrivalInfo: text("arrival_info"), // flight no / train
+    departureInfo: text("departure_info"),
+    hotel: text("hotel"),
+    checkIn: text("check_in"), // ISO date
+    checkOut: text("check_out"),
+    travelCoveredBy: text("travel_covered_by").notNull().default("tbd"), // CoverageParty
+    hotelCoveredBy: text("hotel_covered_by").notNull().default("tbd"), // CoverageParty
+    honorariumAmount: real("honorarium_amount"),
+    honorariumCurrency: text("honorarium_currency"),
+    needsVisa: integer("needs_visa", { mode: "boolean" }).notNull().default(false),
+    needsAirportPickup: integer("needs_airport_pickup", { mode: "boolean" }).notNull().default(false),
+    dietary: text("dietary"),
+    notes: text("notes"),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("speaker_logistics_lead_uq").on(t.leadId)],
+);
 
 export const meetings = sqliteTable("meetings", {
   id: id(),
@@ -209,3 +280,7 @@ export type Meeting = typeof meetings.$inferSelect;
 export type Task = typeof tasks.$inferSelect;
 export type Template = typeof templates.$inferSelect;
 export type Activity = typeof activityLog.$inferSelect;
+export type TierDeliverableTemplate = typeof tierDeliverableTemplates.$inferSelect;
+export type Session = typeof sessions.$inferSelect;
+export type SessionSpeaker = typeof sessionSpeakers.$inferSelect;
+export type SpeakerLogistics = typeof speakerLogistics.$inferSelect;

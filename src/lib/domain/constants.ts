@@ -146,3 +146,36 @@ export const SETTING_KEYS = {
   eventDate: "event_date", // ISO date
   fxRates: "fx_rates", // JSON { "EUR": 1.08, ... } → multiplier to baseCurrency
 } as const;
+
+export const SESSION_FORMATS = ["keynote", "talk", "panel", "fireside", "workshop", "other"] as const;
+export type SessionFormat = (typeof SESSION_FORMATS)[number];
+export const SESSION_FORMAT_LABELS: Record<SessionFormat, string> = {
+  keynote: "Keynote",
+  talk: "Konuşma",
+  panel: "Panel",
+  fireside: "Fireside chat",
+  workshop: "Workshop",
+  other: "Diğer",
+};
+
+export const SESSION_STATUSES = ["draft", "confirmed", "cancelled"] as const;
+export type SessionStatus = (typeof SESSION_STATUSES)[number];
+export const SESSION_STATUS_LABELS: Record<SessionStatus, string> = { draft: "Taslak", confirmed: "Kesin", cancelled: "İptal" };
+
+export const SESSION_ROLES = ["speaker", "moderator"] as const;
+export type SessionRole = (typeof SESSION_ROLES)[number];
+export const SESSION_ROLE_LABELS: Record<SessionRole, string> = { speaker: "Konuşmacı", moderator: "Moderatör" };
+
+export const COVERAGE_PARTIES = ["tbd", "us", "them", "shared"] as const;
+export type CoverageParty = (typeof COVERAGE_PARTIES)[number];
+export const COVERAGE_LABELS: Record<CoverageParty, string> = { tbd: "Belirsiz", us: "Biz", them: "Kendisi", shared: "Ortak" };
+
+export const SPONSOR_TIER_LABELS: Record<SponsorTier, string> = {
+  title: "Title",
+  platinum: "Platinum",
+  gold: "Gold",
+  silver: "Silver",
+  bronze: "Bronze",
+  community: "Community",
+  custom: "Özel",
+};

@@ -40,3 +40,10 @@ Linking across areas is fine: `/leads/[id]` is the canonical lead page; link to 
 
 ## Final report (worker_done)
 What was built (routes/features), checks output summary, commits list, known gaps, schema requests, new deps.
+
+## Round 3 ownership (program, logistics, deliverables)
+| Workstream | Owns |
+|---|---|
+| W5 program (Codex) | `/program`, `/logistics`, speaker logistics + sessions panels on `/leads/[id]` (new components only, mounted with a minimal edit to the page), `src/lib/queries/program.ts`, `src/components/program/**` |
+| W6 deliverables (Claude) | `/deliverables`, `/sponsorships/packages`, `src/lib/services/deliverables.ts`, the `won` hook in `changeStage` (minimal edit to `core.ts`), "Demo veriyi temizle" on `/settings` (`src/lib/services/reset.ts`), `src/lib/queries/deliverables.ts`, `src/components/deliverables/**` |
+New tables (coordinator-added, don't edit schema): `sessions`, `session_speakers`, `speaker_logistics`, `tier_deliverable_templates`, `deliverables.template_id`. Nav entries are added by the coordinator.
