@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { clearDemoData, type ResetResult } from "@/app/settings/reset-actions";
+import { clearDemoData, type ResetResult } from "@/app/settings/reset/actions";
 import { Button, Card, inputClass } from "@/components/ui/primitives";
 
 const opts = [

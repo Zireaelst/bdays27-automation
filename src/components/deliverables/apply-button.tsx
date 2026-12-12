@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { applyPackageChecklist } from "@/app/deliverables/apply-actions";
+import { applyPackageChecklist } from "@/app/deliverables/actions";
 import { Button } from "@/components/ui/primitives";
 
 export function ApplyChecklistButton({ leadId, tierLabel, pending: missing }: { leadId: number; tierLabel: string | null; pending: number }) {

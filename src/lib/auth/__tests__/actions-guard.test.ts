@@ -10,6 +10,7 @@ vi.hoisted(() => {
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
+import * as deliverables from "@/app/deliverables/actions";
 import * as followups from "@/app/followups/actions";
 import * as imports from "@/app/import/actions";
 import * as lead from "@/app/leads/[id]/actions";
@@ -17,6 +18,8 @@ import * as leads from "@/app/leads/actions";
 import * as meetings from "@/app/meetings/actions";
 import * as pipeline from "@/app/pipeline/[kind]/actions";
 import * as settings from "@/app/settings/actions";
+import * as reset from "@/app/settings/reset/actions";
+import * as packages from "@/app/sponsorships/packages/actions";
 import * as tasks from "@/app/tasks/actions";
 import * as team from "@/app/team/actions";
 import * as templates from "@/app/templates/actions";
@@ -25,6 +28,7 @@ import { db } from "@/lib/db";
 import { activityLog } from "@/lib/db/schema";
 
 const modules = {
+  "deliverables/actions.ts": deliverables,
   "followups/actions.ts": followups,
   "import/actions.ts": imports,
   "leads/[id]/actions.ts": lead,
@@ -32,6 +36,8 @@ const modules = {
   "meetings/actions.ts": meetings,
   "pipeline/[kind]/actions.ts": pipeline,
   "settings/actions.ts": settings,
+  "settings/reset/actions.ts": reset,
+  "sponsorships/packages/actions.ts": packages,
   "tasks/actions.ts": tasks,
   "team/actions.ts": team,
   "templates/actions.ts": templates,
