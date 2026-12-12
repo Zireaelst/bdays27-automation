@@ -5,6 +5,7 @@ import { db as defaultDb, type DB } from "@/lib/db";
 import { activityLog, leads, settings, touchpoints, type Lead } from "@/lib/db/schema";
 import { SETTING_KEYS, stagesFor, type Channel, type Direction, type LeadKind, type Stage } from "@/lib/domain/constants";
 import { computeNextFollowUpAt } from "@/lib/domain/followup";
+import { applyTierTemplates } from "./deliverables";
 
 export const nowIso = () => new Date().toISOString();
 
@@ -105,6 +106,10 @@ export function changeStage(leadId: number, stage: Stage, db: DB = defaultDb) {
   if (lead.stage === stage) return lead;
   db.update(leads).set({ stage, updatedAt: nowIso() }).where(eq(leads.id, leadId)).run();
   logActivity({ leadId, entityType: "lead", entityId: leadId, action: "stage_changed", details: { from: lead.stage, to: stage } }, db);
+  if (stage === "won" && lead.kind === "sponsor") {
+    const created = applyTierTemplates(leadId, db);
+    if (created) logActivity({ leadId, entityType: "deliverable", action: "deliverables_generated", details: { count: created } }, db);
+  }
   return refreshLeadDerived(leadId, db);
 }
 
