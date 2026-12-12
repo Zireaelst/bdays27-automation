@@ -26,7 +26,7 @@ export function ApplyChecklistButton({ leadId, tierLabel, pending: missing }: { 
           })
         }
       >
-        Paket checklist'ini uygula
+        Paket checklist&rsquo;ini uygula
       </Button>
       {msg && <p role={msg.error ? "alert" : "status"} className={msg.error ? "text-red-700 dark:text-red-300" : "text-emerald-700 dark:text-emerald-300"}>{msg.text}</p>}
     </div>

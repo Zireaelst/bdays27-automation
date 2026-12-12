@@ -3,6 +3,7 @@ import { ActionForm } from "@/components/ops/action-form";
 import { Field, fields, inputClass, Panel } from "@/components/ops/forms";
 import { CURRENCIES, SETTING_KEYS as K } from "@/lib/domain/constants";
 import { allSettings } from "@/lib/queries/ops";
+import { DangerZone } from "@/components/deliverables/danger-zone";
 import { saveSettings } from "./actions";
 
 export default function SettingsPage() {
@@ -91,6 +92,7 @@ export default function SettingsPage() {
             ))}
           </dl>
         </Panel>
+        <DangerZone />
       </div>
     </>
   );
