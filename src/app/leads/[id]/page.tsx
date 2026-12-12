@@ -10,6 +10,7 @@ import {
   Meetings,
   Tasks,
 } from "@/components/leads/work";
+import { SpeakerPanels } from "@/components/program/speaker-panels";
 import { Timeline } from "@/components/leads/timeline";
 import { findDuplicates } from "@/components/leads/duplicates";
 import { DuplicateList } from "@/components/leads/duplicate-list";
@@ -99,6 +100,7 @@ export default async function Page({
         <div className="min-w-0 space-y-4">
           <Engagement detail={detail} />
           <People detail={detail} />
+          {kind === "speaker" && <SpeakerPanels leadId={l.id} />}
           {kind === "sponsor" && <Sponsorship detail={detail} />}
           <Deliverables detail={detail} />
           <Meetings detail={detail} />

@@ -1,10 +1,22 @@
-import { PageHeader, EmptyState } from "@/components/ui/primitives";
+import { Agenda } from "@/components/program/agenda";
+import { dayKey } from "@/components/ops/metrics";
+import { agenda, programChoices } from "@/lib/queries/program";
+import { SETTING_KEYS } from "@/lib/domain/constants";
+import { getSetting } from "@/lib/services/core";
+import "./print.css";
 
-export default function Page() {
+export default async function Page({ searchParams }: PageProps<"/program">) {
+  const print = (await searchParams).print === "1";
+  const items = agenda();
+  const eventDay =
+    getSetting(SETTING_KEYS.eventDate) ||
+    dayKey(items.find((s) => s.startsAt)?.startsAt ?? new Date());
   return (
-    <>
-      <PageHeader title="program" />
-      <EmptyState>Yapım aşamasında.</EmptyState>
-    </>
+    <Agenda
+      items={items}
+      choices={print ? [] : programChoices()}
+      eventDay={eventDay}
+      print={print}
+    />
   );
 }
