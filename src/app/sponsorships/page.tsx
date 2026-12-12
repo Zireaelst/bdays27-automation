@@ -40,7 +40,7 @@ export default async function SponsorshipPage({ searchParams }: { searchParams: 
   const money = (value: number | null) => fmtMoney(value, book.base);
   return (
     <>
-      <PageHeader title="Sponsorluklar" subtitle={book.rows.length + " sponsorluk kaydı"} />
+      <PageHeader title="Sponsorluklar" subtitle={book.rows.length + " sponsorluk kaydı"} actions={<Link className="rounded-md border border-black/15 px-3 py-1.5 text-sm hover:bg-black/5 dark:border-white/15 dark:hover:bg-white/5" href="/sponsorships/packages">Paket şablonları</Link>} />
       <div className="space-y-4">
         <Card>
           <Budget {...book} />
