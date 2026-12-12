@@ -1,10 +1,82 @@
 # BDays27 Outreach Paneli
 
-Blockchain Days 2027 için sponsor, konuşmacı, partner ve medya outreach takip paneli: pipeline, temas geçmişi, follow-up'lar, sponsorluk ve bütçe, meet'ler, görevler, CSV içe/dışa aktarma.
+Blockchain Days 2027 için sponsor, konuşmacı, partner ve medya outreach takip paneli. Kime ulaşıldı, hangi kanaldan, dönüş geldi mi, kime follow-up atılmalı, sponsorluk bütçesi ne durumda, kim bize ne borçlu, program ve konuşmacı lojistiği nerede: hepsi tek yerde.
 
-**Tek kullanıcılıdır.** Ekip üyeleri giriş yapmaz; yalnızca kayıt ve görev atanan kişilerdir. Kapsam: [`SCOPE.md`](SCOPE.md) · geliştirme kuralları: [`docs/CONTRACT.md`](docs/CONTRACT.md).
+**Tek kullanıcılıdır.** Ekip üyeleri giriş yapmaz, sadece görev atanan kişiler olarak kayıtlıdır. Kapsam: [`SCOPE.md`](SCOPE.md) · geliştirme kuralları: [`docs/CONTRACT.md`](docs/CONTRACT.md) · bildirim kurulumu: [`docs/NOTIFICATIONS.md`](docs/NOTIFICATIONS.md).
 
-Teknoloji: Next.js 16 (App Router) · React 19 · Tailwind 4 · SQLite + Drizzle.
+Teknoloji: Next.js 16 (App Router) · React 19 · Tailwind 4 · SQLite + Drizzle · Vitest.
+
+> Ekran görüntülerindeki şirket ve kişiler `npm run db:reset` ile yüklenen **kurgusal demo verisidir**.
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+## Özellikler
+
+| Bölüm | Sayfa | Ne yapar |
+|---|---|---|
+| Dashboard | `/` | Onaylı bütçe/hedef, ulaşılan sponsor, onaylı konuşmacı, dönüş oranı, pipeline değeri, aşama hunisi, kanal bazında haftalık temas grafiği, ekip iş yükü, son hareketler, etkinliğe kalan gün |
+| Bugün | `/today` | Geciken follow-up'lar, bugünkü/yarınki meet'ler, geciken görevler (kişi bazında), geciken teslimatlar |
+| Follow-up'lar | `/followups` | Aciliyete göre kuyruk, önerilen kanal (2 cevapsız mailden sonra WA/TG/LinkedIn), kişinin adıyla doldurulmuş şablon, kopyala, mailto/wa.me/t.me linkleri, "gönderildi", "dönüş geldi", erteleme |
+| Pipeline | `/pipeline/[tür]` | Sponsor, konuşmacı, partner, medya için sürükle-bırak Kanban, aşama başına toplam teklif, tablo görünümü |
+| Kayıtlar | `/leads` | Arama, filtreler, toplu işlemler (sorumlu, aşama, etiket, arşiv), kopya kayıt uyarısı |
+| Kayıt detayı | `/leads/[id]` | Durum özeti, hızlı temas kaydı, zaman çizelgesi, kişiler, sponsorluk paneli, iki yönlü teslimat checklist'i, meet'ler, görevler, konuşmacı lojistiği ve oturumları |
+| Sponsorluk | `/sponsorships` | Paket, teklif/kesin/ödenen tutar, kur dönüşümü, ödeme ve sözleşme durumu, bütçe ilerlemesi |
+| Paket şablonları | `/sponsorships/packages` | Pakete göre checklist. Sponsor "Kazanıldı" olunca teslimatlar etkinlik tarihine göre son tarihleriyle otomatik oluşur |
+| Program | `/program` | Sahne × saat ızgarası, gün sekmeleri, konuşmacı/moderatör atama, sponsorlu slot, çakışma uyarıları, CSV ve yazdırma görünümü |
+| Konuşmacı lojistiği | `/logistics` | Varışlar, otel listesi, eksik bilgiler, bizim ödediğimiz gece sayısı, honorarium toplamı |
+| Teslimatlar | `/deliverables` | "Onlardan beklenen" / "Bizim göndereceğimiz", kayda göre gruplu, gecikenler vurgulu |
+| Görevler / Meet'ler | `/tasks`, `/meetings` | Ekibe görev atama, gecikenler, meet sonucu, meet sonrası görev oluşturma |
+| Şablonlar | `/templates` | TR/EN e-posta ve kısa mesaj şablonları, `{{name}}` gibi değişkenler, canlı önizleme |
+| Import / Export | `/import` | Google Sheet CSV'si için kolon eşleme, kopya kontrolü, deneme modu, 5 farklı CSV export |
+| Ekip / Ayarlar | `/team`, `/settings` | Ekip üyeleri, hedefler, kurlar, etkinlik tarihi, entegrasyon durumu, yedekli "Demo veriyi temizle" |
+| Telegram botu | arka plan | Sabah özeti, geciken görev uyarısı, panele girmeden kayıt düşme komutları (aşağıda) |
+
+Genel: şifreli giriş, Cmd/Ctrl+K arama, mobil menü, menüde geciken iş sayaçları, açık/koyu tema.
+
+## Ekran görüntüleri
+
+| | |
+|---|---|
+| **Bugün** ![Bugün](docs/screenshots/today.png) | **Follow-up kuyruğu** ![Follow-up'lar](docs/screenshots/followups.png) |
+| **Sponsor pipeline** ![Pipeline](docs/screenshots/pipeline.png) | **Sponsorluk & bütçe** ![Sponsorluk](docs/screenshots/sponsorships.png) |
+| **Etkinlik programı** ![Program](docs/screenshots/program.png) | **Konuşmacı lojistiği** ![Lojistik](docs/screenshots/logistics.png) |
+| **Teslimatlar** ![Teslimatlar](docs/screenshots/deliverables.png) | **Import / Export** ![Import](docs/screenshots/import.png) |
+
+<details>
+<summary><b>Kayıt detayı</b> (sponsor) ve <b>mobil görünüm</b></summary>
+
+![Kayıt detayı](docs/screenshots/lead.png)
+
+<img src="docs/screenshots/mobile.png" alt="Mobil görünüm" width="390">
+
+</details>
+
+## Gerçek veriye geçiş
+
+1. `cp .env.example .env.local`. `APP_PASSWORD` ve `SESSION_SECRET` değerlerini girin.
+2. `npm run db:migrate && npm run build && npm start`
+3. **Ayarlar → Demo veriyi temizle**. Önce otomatik yedek alır; şablonlar ve paket şablonları istenirse korunur.
+4. **Ayarlar** sayfasında hedefleri, bütçeyi, kurları ve etkinlik tarihini girin. **Ekip** sayfasından ekip üyelerini ekleyin.
+5. **Import / Export** sayfasından Google Sheet CSV'sini yükleyin (aşağıda).
+6. Telegram botu için [`docs/NOTIFICATIONS.md`](docs/NOTIFICATIONS.md).
+
+## Telegram komutları
+
+Bot sadece `TELEGRAM_CHAT_ID` ile tanımlı sohbete cevap verir.
+
+| Komut | Ne yapar |
+|---|---|
+| `/bugun` | Günün özeti |
+| `/gecikenler` | Geciken follow-up'lar, her birinde "Yazdım (e-posta)", "Yazdım (WA)", "Dönüş geldi" ve "3 gün ertele" butonları |
+| `/gorevler` | Açık görevler, kişi bazında |
+| `/ara <isim>` | Kaydın özeti ve son teması |
+| `/yazdim <isim> <kanal>` | Giden temas kaydı (mail, wa, tg, li, x, tel) |
+| `/donus <isim> [kanal]` | Dönüş geldi |
+| `/ertele <isim> <gün>` | Follow-up'ı ertele |
+| `/gorev <kişi> <metin> [YYYY-AA-GG]` | Ekipten birine görev ata |
+| `/tamam <görev-no>` | Görevi tamamla |
+| `/sec <n>` | İsim birden fazla kayıtla eşleşince numaralı seçenekten birini seçer (10 dk geçerli) |
+| `/yardim` | Komut listesi |
 
 ## Kurulum
 
