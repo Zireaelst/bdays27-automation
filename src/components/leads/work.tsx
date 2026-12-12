@@ -14,6 +14,8 @@ import {
 } from "@/lib/domain/constants";
 import type { Detail } from "@/lib/queries/leads";
 import { fmtDate, fmtDateTime, fmtMoney } from "@/lib/format";
+import { ApplyChecklistButton } from "@/components/deliverables/apply-button";
+import { pendingTierTemplates } from "@/lib/services/deliverables";
 import { Field, Area, Select, Owner, Panel, Disclosure, grid } from "./fields";
 
 const tiers = {
@@ -134,6 +136,7 @@ export function Sponsorship({ detail: d }: { detail: Detail }) {
           <Button>Kaydet</Button>
         </form>
       </Disclosure>
+      <ApplyChecklistButton leadId={d.lead.id} tierLabel={s?.tier ? tiers[s.tier as keyof typeof tiers] ?? s.tier : null} pending={pendingTierTemplates(d.lead.id).length} />
     </Panel>
   );
 }
