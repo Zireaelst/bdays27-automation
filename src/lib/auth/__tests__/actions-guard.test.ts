@@ -14,6 +14,8 @@ import * as followups from "@/app/followups/actions";
 import * as imports from "@/app/import/actions";
 import * as lead from "@/app/leads/[id]/actions";
 import * as leads from "@/app/leads/actions";
+import * as logistics from "@/app/logistics/actions";
+import * as program from "@/app/program/actions";
 import * as meetings from "@/app/meetings/actions";
 import * as pipeline from "@/app/pipeline/[kind]/actions";
 import * as settings from "@/app/settings/actions";
@@ -29,6 +31,8 @@ const modules = {
   "import/actions.ts": imports,
   "leads/[id]/actions.ts": lead,
   "leads/actions.ts": leads,
+  "logistics/actions.ts": logistics,
+  "program/actions.ts": program,
   "meetings/actions.ts": meetings,
   "pipeline/[kind]/actions.ts": pipeline,
   "settings/actions.ts": settings,
