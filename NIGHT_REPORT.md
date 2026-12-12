@@ -1,3 +1,22 @@
+# Güncelleme — 12 Aralık 2026 (3. tur)
+
+Eklenenler (296 test, build ve uçtan uca test script'i geçiyor, 20 sayfanın hepsi açılıyor):
+
+| Sayfa | Ne yapar |
+|---|---|
+| `/program` | Etkinlik programı: sahne × saat ızgarası, gün sekmeleri, liste görünümü, "Planlanmamış" oturumlar, oturum ekleme/düzenleme (konuşmacı/moderatör, sponsorlu slot), çakışma uyarıları (aynı sahne, aynı konuşmacı, onaylanmamış konuşmacı, konuşmacısız oturum), CSV ve yazdırma görünümü (`?print=1`) |
+| `/logistics` | Konuşmacı lojistiği: tarihe göre varışlar, otel listesi (gece sayısıyla), eksik bilgiler, bizim ödediğimiz gece sayısı ve honorarium toplamı |
+| `/deliverables` | Tüm teslimatlar tek sayfada: "Onlardan beklenen" / "Bizim göndereceğimiz", kayda göre gruplu, gecikenler vurgulu, satır içinde düzenleme |
+| `/sponsorships/packages` | Paket bazlı checklist şablonları (Title, Platinum, Gold...) |
+| Otomatik checklist | Sponsor "Kazanıldı" aşamasına geçince paketine göre teslimatlar oluşur (etkinlik tarihine göre son tarihli). Kayıt sayfasındaki butonla elle de uygulanabilir, aynı madde iki kez eklenmez |
+| Kayıt detayı (konuşmacı) | "Lojistik" ve "Oturumlar" panelleri |
+| `/settings` → Demo veriyi temizle | Önce otomatik yedek alır, "SİL" yazarak onay ister. Şablonlar, paket şablonları ve ayarlar istenirse korunur |
+
+Gerçek veriye geçerken: `/settings` sayfasından demo veriyi temizle, ardından `/team` sayfasından ekibi ekle ve `/import` sayfasından Sheet'i yükle.
+Tarayıcıda tıklanarak denenmeyenler: teslimat düzenleme ve demo temizleme ekranı, bunlar testlerle doğrulandı. Program ve lojistik canlı olarak denendi.
+
+---
+
 # Gece raporu — 10 Aralık 2026
 
 ## Durum
