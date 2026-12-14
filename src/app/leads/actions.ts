@@ -30,36 +30,53 @@ import {
   values,
 } from "@/components/leads/mutations";
 
-export type CreateWarning = { matches:Duplicate[]; confirmation:string; draft:Record<string,string> };
-export async function createLead(_previous:CreateWarning|null,form: FormData):Promise<CreateWarning|null> {
+export type CreateWarning = {
+  matches: Duplicate[];
+  confirmation: string;
+  draft: Record<string, string>;
+};
+export async function createLead(
+  _previous: CreateWarning | null,
+  form: FormData,
+): Promise<CreateWarning | null> {
   await requireAuth();
   const input = values(form),
     kind = z.enum(LEAD_KINDS).parse(input.kind);
   const profile = leadSchema.parse(input);
   const { contactName, ...channels } = contactSchema.parse(input);
-  const result = db.transaction(() => {
-    const identity={name:profile.name,contacts:[channels]};
-    const matches=findDuplicates(identity,getDuplicateCandidates());
-    if(matches.length){
-      const confirmation=createHash("sha256").update(JSON.stringify([identity,matches])).digest("hex");
-      if(form.get("confirmation")!==confirmation) {
-        const draft=Object.fromEntries(Object.entries(input).filter(([k,v])=>!k.startsWith("$") && k!=="confirmation" && typeof v==="string")) as Record<string,string>;
-        return {matches,confirmation,draft};
-      }
+  // Duplicate check reads through the shared connection, so it runs before the transaction opens.
+  const identity = { name: profile.name, contacts: [channels] };
+  const matches = findDuplicates(identity, await getDuplicateCandidates());
+  if (matches.length) {
+    const confirmation = createHash("sha256")
+      .update(JSON.stringify([identity, matches]))
+      .digest("hex");
+    if (form.get("confirmation") !== confirmation) {
+      const draft = Object.fromEntries(
+        Object.entries(input).filter(
+          ([k, v]) =>
+            !k.startsWith("$") && k !== "confirmation" && typeof v === "string",
+        ),
+      ) as Record<string, string>;
+      return { matches, confirmation, draft };
     }
-    const lead = db
+  }
+  const result = await db.transaction(async (tx) => {
+    const [lead] = await tx
       .insert(leads)
       .values({ ...profile, kind })
-      .returning()
-      .get();
-    logActivity({
-      leadId: lead.id,
-      entityType: "lead",
-      entityId: lead.id,
-      action: "created",
-    });
+      .returning();
+    await logActivity(
+      {
+        leadId: lead.id,
+        entityType: "lead",
+        entityId: lead.id,
+        action: "created",
+      },
+      tx,
+    );
     if (contactName || Object.values(channels).some(Boolean)) {
-      const person = db
+      const [person] = await tx
         .insert(contacts)
         .values({
           leadId: lead.id,
@@ -67,18 +84,19 @@ export async function createLead(_previous:CreateWarning|null,form: FormData):Pr
           ...channels,
           isPrimary: true,
         })
-        .returning()
-        .get();
-      logActivity({
-        leadId: lead.id,
-        entityType: "contact",
-        entityId: person.id,
-        action: "created",
-      });
+        .returning();
+      await logActivity(
+        {
+          leadId: lead.id,
+          entityType: "contact",
+          entityId: person.id,
+          action: "created",
+        },
+        tx,
+      );
     }
     return lead.id;
   });
-  if(typeof result!=="number") return result;
   invalidate(result, kind);
   redirect("/leads/" + result);
 }
@@ -86,43 +104,66 @@ export async function createLead(_previous:CreateWarning|null,form: FormData):Pr
 export async function bulkUpdate(raw: BulkInput): Promise<string> {
   await requireAuth();
   const input = bulkSchema.parse(raw);
-  const { rows, updated } = db.transaction(() => {
-    const rows = db.select().from(leads).where(inArray(leads.id, input.ids)).all();
+  const { rows, updated } = await db.transaction(async (tx) => {
+    const rows = await tx
+      .select()
+      .from(leads)
+      .where(inArray(leads.id, input.ids));
     if (rows.length !== input.ids.length) throw new Error("Kayıt bulunamadı.");
     if (input.action === "stage" && !sharedKind(rows))
-      throw new Error("Aşama yalnızca aynı türdeki kayıtlarda değiştirilebilir.");
+      throw new Error(
+        "Aşama yalnızca aynı türdeki kayıtlarda değiştirilebilir.",
+      );
     if (
       input.action === "owner" &&
       input.ownerId !== null &&
-      !db.select().from(teamMembers).where(eq(teamMembers.id, input.ownerId)).get()?.active
+      !(
+        await tx
+          .select()
+          .from(teamMembers)
+          .where(eq(teamMembers.id, input.ownerId))
+          .limit(1)
+      )[0]?.active
     )
       throw new Error("Sorumlu bulunamadı.");
 
     let updated = 0;
     for (const lead of rows) {
       const write = (patch: Partial<typeof leads.$inferInsert>) =>
-        db.update(leads).set({ ...patch, updatedAt: nowIso() }).where(eq(leads.id, lead.id)).run();
+        tx
+          .update(leads)
+          .set({ ...patch, updatedAt: nowIso() })
+          .where(eq(leads.id, lead.id));
       const log = (action: string, details?: Record<string, unknown>) =>
-        logActivity({ leadId: lead.id, entityType: "lead", entityId: lead.id, action, details });
+        logActivity(
+          {
+            leadId: lead.id,
+            entityType: "lead",
+            entityId: lead.id,
+            action,
+            details,
+          },
+          tx,
+        );
       if (input.action === "owner") {
         if (lead.ownerId === input.ownerId) continue;
-        write({ ownerId: input.ownerId });
-        log("updated", { ownerId: input.ownerId });
+        await write({ ownerId: input.ownerId });
+        await log("updated", { ownerId: input.ownerId });
       } else if (input.action === "stage") {
         if (lead.stage === input.stage) continue;
         // changeStage validates the stage for the kind and logs the activity.
-        changeStage(lead.id, input.stage);
+        await changeStage(lead.id, input.stage, tx);
       } else if (input.action === "archive") {
         if (lead.archived === input.archived) continue;
-        write({ archived: input.archived });
-        refreshLeadDerived(lead.id);
-        log(input.archived ? "archived" : "restored");
+        await write({ archived: input.archived });
+        await refreshLeadDerived(lead.id, tx);
+        await log(input.archived ? "archived" : "restored");
       } else {
         const change = input.action === "addTag" ? addTag : removeTag;
         const tags = change(lead.tags, input.tag);
         if (tags === lead.tags) continue;
-        write({ tags });
-        log("updated", { [input.action]: input.tag });
+        await write({ tags });
+        await log("updated", { [input.action]: input.tag });
       }
       updated++;
     }

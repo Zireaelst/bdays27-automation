@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
-import { db } from "@/lib/db";
-import { findLead } from "@/lib/queries/leads";
+import { eq } from "drizzle-orm";
+import { db, type DB } from "@/lib/db";
+import { leads, type Lead } from "@/lib/db/schema";
 import { PRIORITIES } from "@/lib/domain/constants";
 
 export const idSchema = z.coerce.number().int().positive();
@@ -68,14 +69,19 @@ export function invalidate(id: number, kind: string) {
   ])
     revalidatePath(path);
 }
-export function mutate(
+export async function mutate(
   id: number,
-  write: (lead: NonNullable<ReturnType<typeof findLead>>) => void,
+  write: (lead: Lead, tx: DB) => void | Promise<void>,
 ) {
-  const kind = db.transaction(() => {
-    const lead = findLead(idSchema.parse(id));
+  const leadId = idSchema.parse(id);
+  const kind = await db.transaction(async (tx) => {
+    const [lead] = await tx
+      .select()
+      .from(leads)
+      .where(eq(leads.id, leadId))
+      .limit(1);
     if (!lead) throw new Error("Kayıt bulunamadı.");
-    write(lead);
+    await write(lead, tx);
     return lead.kind;
   });
   invalidate(id, kind);

@@ -19,29 +19,51 @@ const requestSchema = z.object({
   fileName: z.string().max(200).optional(),
 });
 export type ImportRequest = z.input<typeof requestSchema>;
-export type ImportResponse = { ok: true; report: ImportReport } | { ok: false; error: string };
+export type ImportResponse =
+  { ok: true; report: ImportReport } | { ok: false; error: string };
 
-async function handle(request: ImportRequest, dryRun: boolean): Promise<ImportResponse> {
+async function handle(
+  request: ImportRequest,
+  dryRun: boolean,
+): Promise<ImportResponse> {
   await requireAuth();
   const parsed = requestSchema.safeParse(request);
-  if (!parsed.success) return { ok: false, error: "Geçersiz istek. Dosyayı yeniden yükleyin." };
+  if (!parsed.success)
+    return { ok: false, error: "Geçersiz istek. Dosyayı yeniden yükleyin." };
   const { csvText, mapping, ...options } = parsed.data;
 
   const csv = parseCsv(csvText);
   if (!csv.rows.length) return { ok: false, error: "Dosyada veri satırı yok." };
-  if (mapping.length !== csv.headers.length) return { ok: false, error: "Kolon eşlemesi dosyayla uyuşmuyor." };
-  if (!mapping.includes("name")) return { ok: false, error: "Bir kolonu “Kayıt adı” olarak eşleyin." };
+  if (mapping.length !== csv.headers.length)
+    return { ok: false, error: "Kolon eşlemesi dosyayla uyuşmuyor." };
+  if (!mapping.includes("name"))
+    return { ok: false, error: "Bir kolonu “Kayıt adı” olarak eşleyin." };
 
   try {
-    const report = runImport({ ...options, mapping, rows: csv.rows }, db, { dryRun });
+    const report = await runImport(
+      { ...options, mapping, rows: csv.rows },
+      db,
+      { dryRun },
+    );
     if (!dryRun) {
-      setSetting(LAST_MAPPING_KEY, JSON.stringify({ columns: toSavedMapping(csv.headers, mapping), defaultKind: options.defaultKind, mode: options.mode }), db);
+      await setSetting(
+        LAST_MAPPING_KEY,
+        JSON.stringify({
+          columns: toSavedMapping(csv.headers, mapping),
+          defaultKind: options.defaultKind,
+          mode: options.mode,
+        }),
+        db,
+      );
       revalidatePath("/", "layout");
     }
     return { ok: true, report };
   } catch (e) {
     console.error("[import] failed", e);
-    return { ok: false, error: "İçe aktarma başarısız oldu; hiçbir değişiklik kaydedilmedi." };
+    return {
+      ok: false,
+      error: "İçe aktarma başarısız oldu; hiçbir değişiklik kaydedilmedi.",
+    };
   }
 }
 
