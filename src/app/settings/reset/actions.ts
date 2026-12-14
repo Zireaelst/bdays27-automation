@@ -30,9 +30,9 @@ export async function clearDemoData(form: FormData): Promise<ResetResult> {
   } catch (e) {
     return { error: `Yedek alınamadı, hiçbir şey silinmedi: ${e instanceof Error ? e.message : e}` };
   }
-  clearAllData(db, opts);
+  await clearAllData(db, opts);
   // The log was just wiped, so this is the first entry of the clean database.
-  logActivity({ entityType: "settings", action: "data_cleared", details: { ...opts, backup } });
+  await logActivity({ entityType: "settings", action: "data_cleared", details: { ...opts, backup } });
   for (const p of ["/", "/leads", "/deliverables", "/sponsorships", "/tasks", "/meetings", "/team", "/today", "/followups", "/settings", "/program", "/logistics"]) revalidatePath(p);
   revalidatePath("/leads/[id]", "page");
   return { error: null, backup };
