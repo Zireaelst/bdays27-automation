@@ -12,6 +12,7 @@ import {
 import {
   LEAD_KIND_LABELS,
   PRIORITY_LABELS,
+  SPONSOR_TYPE_LABELS,
   STAGE_LABELS,
   type LeadKind,
 } from "@/lib/domain/constants";
@@ -41,6 +42,7 @@ export default async function Page({
       },
     ],
     ["priority", "Öncelik", PRIORITY_LABELS],
+    ["sponsorType", "Sponsor türü", SPONSOR_TYPE_LABELS],
     ["urgency", "Takip zamanı", urgencyLabels],
     ["tag", "Etiket", Object.fromEntries(tags.map((t) => [t, t]))],
   ] as const;

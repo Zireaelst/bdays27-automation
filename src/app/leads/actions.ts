@@ -149,6 +149,10 @@ export async function bulkUpdate(raw: BulkInput): Promise<string> {
         if (lead.ownerId === input.ownerId) continue;
         await write({ ownerId: input.ownerId });
         await log("updated", { ownerId: input.ownerId });
+      } else if (input.action === "sponsorType") {
+        if (lead.sponsorType === input.sponsorType) continue;
+        await write({ sponsorType: input.sponsorType });
+        await log("updated", { sponsorType: input.sponsorType });
       } else if (input.action === "stage") {
         if (lead.stage === input.stage) continue;
         // changeStage validates the stage for the kind and logs the activity.

@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db, type DB } from "@/lib/db";
 import { leads, type Lead } from "@/lib/db/schema";
-import { PRIORITIES } from "@/lib/domain/constants";
+import { PRIORITIES, SPONSOR_TYPES } from "@/lib/domain/constants";
 
 export const idSchema = z.coerce.number().int().positive();
 export const nullableId = z.preprocess(
@@ -40,6 +40,10 @@ export const leadSchema = z.object({
   title: optionalText,
   ownerId: nullableId,
   priority: z.enum(PRIORITIES),
+  sponsorType: z
+    .union([z.enum(SPONSOR_TYPES), z.literal("")])
+    .optional()
+    .transform((v) => v || null),
   notes: optionalText,
   tags: z
     .string()

@@ -15,6 +15,8 @@ import {
   CHANNEL_LABELS,
   LEAD_KIND_LABELS,
   PRIORITY_LABELS,
+  SPONSOR_TYPE_LABELS,
+  type SponsorType,
   STAGE_LABELS,
   WORK_STATUS_LABELS,
   type Channel,
@@ -105,6 +107,14 @@ async function exportLeads(db: DB): Promise<Table> {
       ["Unvan", (l) => l.title],
       ["Aşama", (l) => stageLabel(l.stage)],
       ["Öncelik", (l) => PRIORITY_LABELS[l.priority as Priority] ?? l.priority],
+      [
+        "Sponsor türü",
+        (l) =>
+          l.sponsorType
+            ? (SPONSOR_TYPE_LABELS[l.sponsorType as SponsorType] ??
+              l.sponsorType)
+            : "",
+      ],
       ["Sorumlu", (l) => member(l.ownerId)],
       ["Web sitesi", (l) => l.website],
       ["Ülke", (l) => l.country],

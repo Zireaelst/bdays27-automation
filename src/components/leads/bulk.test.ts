@@ -11,7 +11,9 @@ import {
 
 describe("bulk helpers", () => {
   it("finds a shared kind only when every row matches", () => {
-    expect(sharedKind([{ kind: "sponsor" }, { kind: "sponsor" }])).toBe("sponsor");
+    expect(sharedKind([{ kind: "sponsor" }, { kind: "sponsor" }])).toBe(
+      "sponsor",
+    );
     expect(sharedKind([{ kind: "sponsor" }, { kind: "speaker" }])).toBeNull();
     expect(sharedKind([])).toBeNull();
   });
@@ -31,12 +33,24 @@ describe("bulk helpers", () => {
   });
   it("summarizes updated and unchanged records", () => {
     expect(bulkMessage(12, 12)).toBe("12 kayıt güncellendi");
-    expect(bulkMessage(1, 3)).toBe("1 kayıt güncellendi (2 kayıtta değişiklik gerekmedi)");
+    expect(bulkMessage(1, 3)).toBe(
+      "1 kayıt güncellendi (2 kayıtta değişiklik gerekmedi)",
+    );
   });
   it("validates input", () => {
-    expect(bulkSchema.parse({ ids: [1, 1], action: "owner", ownerId: null }).ids).toEqual([1]);
-    expect(bulkSchema.safeParse({ ids: [], action: "archive", archived: true }).success).toBe(false);
-    expect(bulkSchema.safeParse({ ids: [1], action: "addTag", tag: "a,b" }).success).toBe(false);
-    expect(bulkSchema.safeParse({ ids: [1], action: "stage", stage: "nope" }).success).toBe(false);
+    expect(
+      bulkSchema.parse({ ids: [1, 1], action: "owner", ownerId: null }).ids,
+    ).toEqual([1]);
+    expect(
+      bulkSchema.safeParse({ ids: [], action: "archive", archived: true })
+        .success,
+    ).toBe(false);
+    expect(
+      bulkSchema.safeParse({ ids: [1], action: "addTag", tag: "a,b" }).success,
+    ).toBe(false);
+    expect(
+      bulkSchema.safeParse({ ids: [1], action: "stage", stage: "nope" })
+        .success,
+    ).toBe(false);
   });
 });

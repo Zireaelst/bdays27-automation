@@ -2,8 +2,10 @@ import {
   CHANNELS,
   CHANNEL_LABELS,
   LEAD_KIND_LABELS,
+  SPONSOR_TYPE_LABELS,
   STAGE_LABELS,
 } from "@/lib/domain/constants";
+import Link from "next/link";
 import type { dashboard } from "@/lib/queries/dashboard";
 import { Panel } from "@/components/ops/forms";
 
@@ -22,11 +24,46 @@ export function Charts({
   funnels,
   weeks,
   mix,
-}: Pick<Data, "funnels" | "weeks" | "mix">) {
+  sponsorTypes,
+}: Pick<Data, "funnels" | "weeks" | "mix" | "sponsorTypes">) {
+  const typePeak = Math.max(1, ...sponsorTypes.map((t) => t.total));
   const peak = Math.max(1, ...weeks.map((w) => w.total)),
     total = weeks.reduce((s, w) => s + w.total, 0);
   return (
     <>
+      <Panel title="Sponsor türlerine göre">
+        <dl className="grid gap-x-8 gap-y-2 md:grid-cols-2">
+          {sponsorTypes
+            .filter((t) => t.total > 0)
+            .map(({ type, total, contacted, won }) => (
+              <div key={type ?? "none"}>
+                <div className="flex justify-between gap-2 text-xs">
+                  <dt>
+                    {type ? (
+                      <Link
+                        className="hover:underline"
+                        href={"/leads?sponsorType=" + type}
+                      >
+                        {SPONSOR_TYPE_LABELS[type]}
+                      </Link>
+                    ) : (
+                      "Türü belirtilmemiş"
+                    )}
+                  </dt>
+                  <dd className="tabular-nums">
+                    {total} kayıt · {contacted} temas · {won} kazanıldı
+                  </dd>
+                </div>
+                <div className="mt-1 h-1 rounded bg-black/5 dark:bg-white/10">
+                  <div
+                    className="h-full rounded bg-violet-600"
+                    style={{ width: (100 * total) / typePeak + "%" }}
+                  />
+                </div>
+              </div>
+            ))}
+        </dl>
+      </Panel>
       <Panel title="Aşamalara göre adaylar">
         <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
           {funnels.map(({ kind, stages }) => (

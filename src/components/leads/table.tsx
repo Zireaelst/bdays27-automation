@@ -4,6 +4,8 @@ import type { Contact } from "@/lib/db/schema";
 import {
   CHANNEL_LABELS,
   LEAD_KIND_LABELS,
+  SPONSOR_TYPE_LABELS,
+  type SponsorType,
   STAGE_LABELS,
   type LeadKind,
   type Stage,
@@ -124,6 +126,11 @@ export function LeadTable({
                   <Badge tone="violet">
                     {LEAD_KIND_LABELS[l.kind as LeadKind]}
                   </Badge>
+                  {l.sponsorType && (
+                    <Badge>
+                      {SPONSOR_TYPE_LABELS[l.sponsorType as SponsorType]}
+                    </Badge>
+                  )}
                   {l.archived && <Badge>Arşiv</Badge>}
                 </div>
                 <Channels person={people[0]} />

@@ -8,7 +8,14 @@ import {
 } from "react";
 import { bulkUpdate } from "@/app/leads/actions";
 import { Button } from "@/components/ui/primitives";
-import { STAGE_LABELS, stagesFor, type LeadKind, type Stage } from "@/lib/domain/constants";
+import {
+  SPONSOR_TYPE_LABELS,
+  STAGE_LABELS,
+  stagesFor,
+  type LeadKind,
+  type SponsorType,
+  type Stage,
+} from "@/lib/domain/constants";
 import type { TeamMember } from "@/lib/db/schema";
 import { sharedKind, toggle, visibleSelection, type BulkInput } from "./bulk";
 import { Field, Select } from "./fields";
@@ -70,9 +77,13 @@ export function BulkSelection({
 }) {
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const [owner, setOwner] = useState("");
+  const [sponsorType, setSponsorType] = useState("");
   const [stage, setStage] = useState("");
   const [tag, setTag] = useState("");
-  const [result, setResult] = useState<{ text: string; failed?: boolean } | null>(null);
+  const [result, setResult] = useState<{
+    text: string;
+    failed?: boolean;
+  } | null>(null);
   const [pending, startTransition] = useTransition();
 
   const visible = rows.map((r) => r.id);
@@ -90,7 +101,10 @@ export function BulkSelection({
         setResult({ text });
         setSelected(new Set());
       } catch {
-        setResult({ text: "Güncelleme yapılamadı. Sayfayı yenileyip tekrar deneyin.", failed: true });
+        setResult({
+          text: "Güncelleme yapılamadı. Sayfayı yenileyip tekrar deneyin.",
+          failed: true,
+        });
       }
     });
   }
@@ -114,7 +128,12 @@ export function BulkSelection({
       {result && (
         <p
           role={result.failed ? "alert" : "status"}
-          className={"mb-3 text-sm font-medium " + (result.failed ? "text-red-600" : "text-green-700 dark:text-green-400")}
+          className={
+            "mb-3 text-sm font-medium " +
+            (result.failed
+              ? "text-red-600"
+              : "text-green-700 dark:text-green-400")
+          }
         >
           {result.text}
         </p>
@@ -124,7 +143,9 @@ export function BulkSelection({
           disabled={pending}
           className="mb-3 space-y-3 rounded-xl border border-current/20 p-3"
         >
-          <legend className="px-1 text-sm font-semibold">{ids.length} kayıt seçildi</legend>
+          <legend className="px-1 text-sm font-semibold">
+            {ids.length} kayıt seçildi
+          </legend>
           <div className="flex flex-wrap items-end gap-2">
             <Select
               label="Yeni sorumlu"
@@ -133,16 +154,50 @@ export function BulkSelection({
               empty="Seçin"
               options={{
                 none: "Atanmamış",
-                ...Object.fromEntries(members.filter((m) => m.active).map((m) => [m.id, m.name])),
+                ...Object.fromEntries(
+                  members.filter((m) => m.active).map((m) => [m.id, m.name]),
+                ),
               }}
             />
             <Button
               type="button"
               variant="secondary"
               disabled={!owner}
-              onClick={() => run({ ids, action: "owner", ownerId: owner === "none" ? null : Number(owner) })}
+              onClick={() =>
+                run({
+                  ids,
+                  action: "owner",
+                  ownerId: owner === "none" ? null : Number(owner),
+                })
+              }
             >
               Sorumluyu değiştir
+            </Button>
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <Select
+              label="Sponsor türü"
+              value={sponsorType}
+              onChange={(e) => setSponsorType(e.target.value)}
+              empty="Seçin"
+              options={{ none: "— (boş)", ...SPONSOR_TYPE_LABELS }}
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={!sponsorType}
+              onClick={() =>
+                run({
+                  ids,
+                  action: "sponsorType",
+                  sponsorType:
+                    sponsorType === "none"
+                      ? null
+                      : (sponsorType as SponsorType),
+                })
+              }
+            >
+              Türü değiştir
             </Button>
           </div>
           <div className="flex flex-wrap items-end gap-2">
@@ -152,18 +207,24 @@ export function BulkSelection({
               onChange={(e) => setStage(e.target.value)}
               disabled={!kind}
               empty="Seçin"
-              options={Object.fromEntries(stages.map((s) => [s, STAGE_LABELS[s]]))}
+              options={Object.fromEntries(
+                stages.map((s) => [s, STAGE_LABELS[s]]),
+              )}
             />
             <Button
               type="button"
               variant="secondary"
               disabled={!chosenStage}
-              onClick={() => chosenStage && run({ ids, action: "stage", stage: chosenStage })}
+              onClick={() =>
+                chosenStage && run({ ids, action: "stage", stage: chosenStage })
+              }
             >
               Aşamayı değiştir
             </Button>
             {!kind && (
-              <span className="text-xs opacity-65">Aşama için aynı türden kayıtlar seçin.</span>
+              <span className="text-xs opacity-65">
+                Aşama için aynı türden kayıtlar seçin.
+              </span>
             )}
           </div>
           <div className="flex flex-wrap items-end gap-2">
@@ -192,10 +253,18 @@ export function BulkSelection({
             ))}
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="secondary" onClick={() => run({ ids, action: "archive", archived: true })}>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => run({ ids, action: "archive", archived: true })}
+            >
               Arşivle
             </Button>
-            <Button type="button" variant="secondary" onClick={() => run({ ids, action: "archive", archived: false })}>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => run({ ids, action: "archive", archived: false })}
+            >
               Arşivden çıkar
             </Button>
           </div>

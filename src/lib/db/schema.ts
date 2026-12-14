@@ -44,6 +44,7 @@ export const leads = pgTable(
     title: text("title"), // speaker's job title
     stage: text("stage").notNull().default("target"), // Stage (valid for kind)
     priority: text("priority").notNull().default("medium"), // Priority
+    sponsorType: text("sponsor_type"), // SponsorType: what they give (cash, product, media...)
     ownerId: integer("owner_id").references(() => teamMembers.id, {
       onDelete: "set null",
     }),
@@ -65,6 +66,7 @@ export const leads = pgTable(
   (t) => [
     index("leads_kind_stage_idx").on(t.kind, t.stage),
     index("leads_next_follow_up_idx").on(t.nextFollowUpAt),
+    index("leads_sponsor_type_idx").on(t.sponsorType),
   ],
 );
 

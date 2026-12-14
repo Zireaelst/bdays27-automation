@@ -1,19 +1,75 @@
 export const IMPORT_FIELDS = [
   "ignore",
   // lead
-  "kind", "name", "company", "title", "stage", "priority", "owner", "website", "country", "source", "tags", "topic", "notes",
+  "kind",
+  "name",
+  "company",
+  "title",
+  "stage",
+  "priority",
+  "sponsorType",
+  "owner",
+  "website",
+  "country",
+  "source",
+  "tags",
+  "topic",
+  "notes",
   // contact
-  "contactName", "contactRole", "email", "phone", "whatsapp", "telegram", "linkedin", "x",
+  "contactName",
+  "contactRole",
+  "email",
+  "phone",
+  "whatsapp",
+  "telegram",
+  "linkedin",
+  "x",
   // sponsorship
-  "tier", "proposedAmount", "currency",
+  "tier",
+  "proposedAmount",
+  "currency",
   // touchpoint
-  "lastContactedAt", "lastContactChannel",
+  "lastContactedAt",
+  "lastContactChannel",
 ] as const;
 export type ImportField = (typeof IMPORT_FIELDS)[number];
 
-export const FIELD_GROUPS: { label: string; fields: Exclude<ImportField, "ignore">[] }[] = [
-  { label: "Kayıt", fields: ["kind", "name", "company", "title", "stage", "priority", "owner", "website", "country", "source", "tags", "topic", "notes"] },
-  { label: "İletişim kişisi", fields: ["contactName", "contactRole", "email", "phone", "whatsapp", "telegram", "linkedin", "x"] },
+export const FIELD_GROUPS: {
+  label: string;
+  fields: Exclude<ImportField, "ignore">[];
+}[] = [
+  {
+    label: "Kayıt",
+    fields: [
+      "kind",
+      "name",
+      "company",
+      "title",
+      "stage",
+      "priority",
+      "sponsorType",
+      "owner",
+      "website",
+      "country",
+      "source",
+      "tags",
+      "topic",
+      "notes",
+    ],
+  },
+  {
+    label: "İletişim kişisi",
+    fields: [
+      "contactName",
+      "contactRole",
+      "email",
+      "phone",
+      "whatsapp",
+      "telegram",
+      "linkedin",
+      "x",
+    ],
+  },
   { label: "Sponsorluk", fields: ["tier", "proposedAmount", "currency"] },
   { label: "Son temas", fields: ["lastContactedAt", "lastContactChannel"] },
 ];
@@ -26,6 +82,7 @@ export const FIELD_LABELS: Record<ImportField, string> = {
   title: "Unvan",
   stage: "Aşama",
   priority: "Öncelik",
+  sponsorType: "Sponsor türü",
   owner: "Sorumlu",
   website: "Web sitesi",
   country: "Ülke",

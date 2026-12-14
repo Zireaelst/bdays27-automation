@@ -40,7 +40,7 @@ export function selectRows(rows: LeadRow[], p: Params) {
     )
       return false;
     if (
-      (["kind", "stage", "priority"] as const).some(
+      (["kind", "stage", "priority", "sponsorType"] as const).some(
         (k) => p[k] && lead[k] !== p[k],
       )
     )

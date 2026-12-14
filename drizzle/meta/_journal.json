@@ -15,6 +15,13 @@
       "when": 1797272162027,
       "tag": "0001_enable_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797277949729,
+      "tag": "0002_sponsor_type",
+      "breakpoints": true
     }
   ]
 }

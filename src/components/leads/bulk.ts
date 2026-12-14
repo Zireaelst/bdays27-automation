@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { STAGE_LABELS, type Stage } from "@/lib/domain/constants";
+import {
+  SPONSOR_TYPES,
+  STAGE_LABELS,
+  type Stage,
+} from "@/lib/domain/constants";
 
 const stages = Object.keys(STAGE_LABELS) as [Stage, ...Stage[]];
 const id = z.number().int().positive();
@@ -18,6 +22,11 @@ const ids = z
 export const bulkSchema = z.discriminatedUnion("action", [
   z.object({ ids, action: z.literal("owner"), ownerId: id.nullable() }),
   z.object({ ids, action: z.literal("stage"), stage: z.enum(stages) }),
+  z.object({
+    ids,
+    action: z.literal("sponsorType"),
+    sponsorType: z.enum(SPONSOR_TYPES).nullable(),
+  }),
   z.object({ ids, action: z.literal("addTag"), tag }),
   z.object({ ids, action: z.literal("removeTag"), tag }),
   z.object({ ids, action: z.literal("archive"), archived: z.boolean() }),
@@ -31,8 +40,10 @@ export function sharedKind<K extends string>(rows: { kind: K }[]): K | null {
 }
 
 /** Selected ids restricted to what is on screen, so hidden rows are never changed. */
-export const visibleSelection = (selected: ReadonlySet<number>, visible: number[]) =>
-  visible.filter((i) => selected.has(i));
+export const visibleSelection = (
+  selected: ReadonlySet<number>,
+  visible: number[],
+) => visible.filter((i) => selected.has(i));
 
 export function toggle(selected: ReadonlySet<number>, id: number) {
   const next = new Set(selected);
@@ -48,6 +59,8 @@ export const removeTag = (tags: string[], tag: string) =>
 export function bulkMessage(updated: number, selected: number) {
   const same = selected - updated;
   return (
-    updated + " kayıt güncellendi" + (same ? " (" + same + " kayıtta değişiklik gerekmedi)" : "")
+    updated +
+    " kayıt güncellendi" +
+    (same ? " (" + same + " kayıtta değişiklik gerekmedi)" : "")
   );
 }

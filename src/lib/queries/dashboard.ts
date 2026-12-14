@@ -7,6 +7,7 @@ import {
   SETTING_KEYS as K,
   stagesFor,
   WON_STAGES,
+  SPONSOR_TYPES,
   type Channel,
   type Stage,
 } from "@/lib/domain/constants";
@@ -38,6 +39,7 @@ export async function dashboard(now = new Date()) {
       name: leads.name,
       kind: leads.kind,
       stage: leads.stage,
+      sponsorType: leads.sponsorType,
       ownerId: leads.ownerId,
       lastContactAt: leads.lastContactAt,
       lastReplyAt: leads.lastReplyAt,
@@ -90,9 +92,21 @@ export async function dashboard(now = new Date()) {
       mix[channel]++;
     }
   }
+  const sponsorTypes = [...SPONSOR_TYPES, null].map((type) => {
+    const group = roster.filter(
+      (r) => r.kind !== "speaker" && (r.sponsorType ?? null) === type,
+    );
+    return {
+      type,
+      total: group.length,
+      contacted: group.filter((r) => r.lastContactAt).length,
+      won: group.filter((r) => WON_STAGES.includes(r.stage as Stage)).length,
+    };
+  });
   return {
     today,
     book,
+    sponsorTypes,
     weeks,
     mix,
     overdueCount: overdue.length,
