@@ -1,6 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { PageHeader, Badge, Button } from "@/components/ui/primitives";
+import {
+  PageHeader,
+  Badge,
+  Button,
+  inputClass,
+} from "@/components/ui/primitives";
 import { Select } from "@/components/leads/fields";
 import { LeadTable } from "@/components/leads/table";
 import { DragBoard } from "@/components/leads/drag-board";
@@ -20,12 +25,17 @@ import {
   CHANNEL_LABELS,
   stagesFor,
   SETTING_KEYS,
+  PRIORITY_LABELS,
+  SPONSOR_TYPE_LABELS,
   type LeadKind,
+  type SponsorType,
 } from "@/lib/domain/constants";
 import { daysSince } from "@/lib/domain/followup";
 import { getSetting } from "@/lib/services/core";
 import { getLeadRows, listMembers } from "@/lib/queries/leads";
 
+/** A board with ~1000 cards per column is unusable and slow; the table view shows everything. */
+const CARD_LIMIT = 100;
 const dots = {
   overdue: "bg-red-500",
   today: "bg-amber-500",
@@ -46,11 +56,22 @@ export default async function Page({
   const kind = raw as LeadKind,
     path = "/pipeline/" + kind,
     table = p.view === "table";
-  const rows = selectRows(await getLeadRows(kind), {
+  const all = await getLeadRows(kind);
+  const rows = selectRows(all, {
     owner: p.owner,
+    sponsorType: p.sponsorType,
+    priority: p.priority,
+    tag: p.tag,
+    q: p.q,
     sort: p.sort,
     dir: p.dir,
   });
+  const tags = [...new Set(all.flatMap((r) => r.lead.tags))].sort((a, b) =>
+    a.localeCompare(b, "tr"),
+  );
+  const filtered = ["owner", "sponsorType", "priority", "tag", "q"].some((k) =>
+    param(p, k),
+  );
   const members = await listMembers();
   const base = (await getSetting(SETTING_KEYS.baseCurrency)) ?? "USD";
   let rates: Record<string, number> = {};
@@ -72,9 +93,20 @@ export default async function Page({
               Teklif · {proposalTotal(group, base, rates)}
             </p>
           )}
+          {group.length > CARD_LIMIT && (
+            <p className="mt-1 text-xs opacity-65">
+              İlk {CARD_LIMIT} kart gösteriliyor ·{" "}
+              <Link
+                className="underline"
+                href={queryLink(path, p, { view: "table" })}
+              >
+                tümü tabloda
+              </Link>
+            </p>
+          )}
         </>
       ),
-      cards: group.map((r) => {
+      cards: group.slice(0, CARD_LIMIT).map((r) => {
         const c = contactLinks(r.people[0])[0],
           days = daysSince(r.lead.lastContactAt);
         const initials =
@@ -102,6 +134,13 @@ export default async function Page({
                 />
                 <span>{urgencyLabels[r.urgency]}</span>
               </div>
+              {r.lead.sponsorType && (
+                <div>
+                  <Badge>
+                    {SPONSOR_TYPE_LABELS[r.lead.sponsorType as SponsorType]}
+                  </Badge>
+                </div>
+              )}
               <div className="flex items-center gap-2 text-xs">
                 <span className="mr-auto opacity-65">
                   {days === null ? "Temas yok" : days + " gün önce"}
@@ -153,7 +192,39 @@ export default async function Page({
         ))}
       </nav>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <form className="flex items-end gap-2">
+        <form className="flex flex-wrap items-end gap-2">
+          <label className="grid w-48 gap-1 text-xs font-medium">
+            Ara
+            <input
+              name="q"
+              defaultValue={param(p, "q")}
+              placeholder="Ad, kişi, e-posta…"
+              className={inputClass}
+            />
+          </label>
+          {kind === "sponsor" && (
+            <Select
+              name="sponsorType"
+              label="Sponsor türü"
+              empty="Tümü"
+              defaultValue={param(p, "sponsorType")}
+              options={SPONSOR_TYPE_LABELS}
+            />
+          )}
+          <Select
+            name="tag"
+            label="Kategori / etiket"
+            empty="Tümü"
+            defaultValue={param(p, "tag")}
+            options={Object.fromEntries(tags.map((t) => [t, t]))}
+          />
+          <Select
+            name="priority"
+            label="Öncelik"
+            empty="Tümü"
+            defaultValue={param(p, "priority")}
+            options={PRIORITY_LABELS}
+          />
           <Select
             name="owner"
             label="Sorumlu"
@@ -166,6 +237,14 @@ export default async function Page({
           />
           <input type="hidden" name="view" value={table ? "table" : "board"} />
           <Button variant="secondary">Filtrele</Button>
+          {filtered && (
+            <Link
+              className="px-2 py-1.5 text-sm underline opacity-75"
+              href={path + (table ? "?view=table" : "")}
+            >
+              Temizle
+            </Link>
+          )}
         </form>
         <Link
           className="rounded-md border border-current/15 px-3 py-1.5 text-sm"
