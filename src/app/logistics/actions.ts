@@ -52,37 +52,34 @@ export async function saveLogistics(form: FormData) {
     return "Çıkış tarihi girişten sonra olmalıdır.";
   if (values.honorariumAmount !== null && !values.honorariumCurrency)
     return "Konuşmacı ücreti için para birimi seçin.";
-  const error = db.transaction(
-    () => {
-      if (
-        db
-          .select({ kind: leads.kind })
-          .from(leads)
-          .where(eq(leads.id, leadId))
-          .get()?.kind !== "speaker"
-      )
-        return "Konuşmacı bulunamadı.";
-      const exists = db
-        .select({ id: speakerLogistics.id })
-        .from(speakerLogistics)
-        .where(eq(speakerLogistics.leadId, leadId))
-        .get();
-      const patch = { ...values, updatedAt: new Date().toISOString() };
-      const row = db
-        .insert(speakerLogistics)
-        .values({ ...patch, leadId })
-        .onConflictDoUpdate({ target: speakerLogistics.leadId, set: patch })
-        .returning()
-        .get();
-      logActivity({
+  const error = await db.transaction(async (tx) => {
+    const [target] = await tx
+      .select({ kind: leads.kind })
+      .from(leads)
+      .where(eq(leads.id, leadId))
+      .limit(1);
+    if (target?.kind !== "speaker") return "Konuşmacı bulunamadı.";
+    const [exists] = await tx
+      .select({ id: speakerLogistics.id })
+      .from(speakerLogistics)
+      .where(eq(speakerLogistics.leadId, leadId))
+      .limit(1);
+    const patch = { ...values, updatedAt: new Date().toISOString() };
+    const [row] = await tx
+      .insert(speakerLogistics)
+      .values({ ...patch, leadId })
+      .onConflictDoUpdate({ target: speakerLogistics.leadId, set: patch })
+      .returning();
+    await logActivity(
+      {
         entityType: "speaker_logistics",
         entityId: row.id,
         leadId,
         action: exists ? "updated" : "created",
-      });
-    },
-    { behavior: "immediate" },
-  );
+      },
+      tx,
+    );
+  });
   if (error) return error;
   revalidatePath("/leads/" + leadId);
   revalidatePath("/logistics");

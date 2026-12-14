@@ -3,10 +3,15 @@ import { requireAuth } from "@/lib/auth/require";
 import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { db } from "@/lib/db";
 import { leads, meetings } from "@/lib/db/schema";
 import { changeStage, logActivity } from "@/lib/services/core";
-import { id, InputError, mutate, optionalText, requiredText } from "@/components/ops/mutation";
+import {
+  id,
+  InputError,
+  mutate,
+  optionalText,
+  requiredText,
+} from "@/components/ops/mutation";
 
 const meetingFields = z.object({
   leadId: id,
@@ -24,22 +29,29 @@ const meetingFields = z.object({
 });
 export async function createMeeting(form: FormData) {
   await requireAuth();
-  return mutate(form, meetingFields, "/meetings", (values) => {
-    const lead = db.select().from(leads).where(eq(leads.id, values.leadId)).get();
+  return mutate(form, meetingFields, "/meetings", async (values, tx) => {
+    const [lead] = await tx
+      .select()
+      .from(leads)
+      .where(eq(leads.id, values.leadId))
+      .limit(1);
     if (!lead || lead.archived) throw new InputError("Aktif bir aday seçin.");
-    const row = db.insert(meetings).values(values).returning().get();
-    logActivity({
-      entityType: "meeting",
-      entityId: row.id,
-      leadId: row.leadId,
-      action: "created",
-      details: { title: row.title },
-    });
+    const [row] = await tx.insert(meetings).values(values).returning();
+    await logActivity(
+      {
+        entityType: "meeting",
+        entityId: row.id,
+        leadId: row.leadId,
+        action: "created",
+        details: { title: row.title },
+      },
+      tx,
+    );
   });
 }
 export async function finishMeeting(form: FormData) {
   await requireAuth();
-  const error = mutate(
+  const error = await mutate(
     form,
     z.object({
       id,
@@ -48,18 +60,30 @@ export async function finishMeeting(form: FormData) {
       notes: optionalText.optional(),
     }),
     "/meetings",
-    ({ id, status, outcome, notes }) => {
-      const row = db.select().from(meetings).where(eq(meetings.id, id)).get();
-      if (!row || row.status !== "planned") throw new InputError("Toplantı artık planlanmış durumda değil.");
-      if (status === "done" && !outcome) throw new InputError("Toplantı sonucunu girin.");
-      db.update(meetings).set({ status, outcome, notes }).where(eq(meetings.id, id)).run();
-      logActivity({
-        entityType: "meeting",
-        entityId: id,
-        leadId: row.leadId,
-        action: "status_changed",
-        details: { title: row.title, to: status },
-      });
+    async ({ id, status, outcome, notes }, tx) => {
+      const [row] = await tx
+        .select()
+        .from(meetings)
+        .where(eq(meetings.id, id))
+        .limit(1);
+      if (!row || row.status !== "planned")
+        throw new InputError("Toplantı artık planlanmış durumda değil.");
+      if (status === "done" && !outcome)
+        throw new InputError("Toplantı sonucunu girin.");
+      await tx
+        .update(meetings)
+        .set({ status, outcome, notes })
+        .where(eq(meetings.id, id));
+      await logActivity(
+        {
+          entityType: "meeting",
+          entityId: id,
+          leadId: row.leadId,
+          action: "status_changed",
+          details: { title: row.title, to: status },
+        },
+        tx,
+      );
     },
   );
   if (error) return error;
@@ -67,16 +91,27 @@ export async function finishMeeting(form: FormData) {
 }
 export async function advanceLead(form: FormData) {
   await requireAuth();
-  return mutate(form, z.object({ id }), "/meetings", ({ id }) => {
-    const row = db.select().from(meetings).where(eq(meetings.id, id)).get();
-    if (!row || row.status !== "done") throw new InputError("Önce toplantıyı tamamlayın.");
-    const lead = db.select().from(leads).where(eq(leads.id, row.leadId)).get();
+  return mutate(form, z.object({ id }), "/meetings", async ({ id }, tx) => {
+    const [row] = await tx
+      .select()
+      .from(meetings)
+      .where(eq(meetings.id, id))
+      .limit(1);
+    if (!row || row.status !== "done")
+      throw new InputError("Önce toplantıyı tamamlayın.");
+    const [lead] = await tx
+      .select()
+      .from(leads)
+      .where(eq(leads.id, row.leadId))
+      .limit(1);
     if (
       !lead ||
       lead.archived ||
-      !["target", "invited", "first_contact", "awaiting_reply"].includes(lead.stage)
+      !["target", "invited", "first_contact", "awaiting_reply"].includes(
+        lead.stage,
+      )
     )
       throw new InputError("Adayın aşaması artık uygun değil.");
-    changeStage(lead.id, "meeting");
+    await changeStage(lead.id, "meeting", tx);
   });
 }
