@@ -37,8 +37,8 @@ function MemberForm({ member }: { member?: TeamMember }) {
     </ActionForm>
   );
 }
-export default function TeamPage() {
-  const members = allMembers();
+export default async function TeamPage() {
+  const members = await allMembers();
   return (
     <>
       <PageHeader title="Ekip" subtitle={members.filter((member) => member.active).length + " aktif üye"} />

@@ -14,7 +14,7 @@ const BLANK: TemplateDraft = { name: "", channel: "email", language: "tr", leadK
 
 export default async function TemplatesPage({ searchParams }: PageProps<"/templates">) {
   const sp = await searchParams;
-  const templates = getTemplates();
+  const templates = await getTemplates();
   const editing = templates.find((t) => String(t.id) === sp.edit);
   const current = editing ?? (sp.new ? BLANK : null);
 

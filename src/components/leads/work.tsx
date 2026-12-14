@@ -52,8 +52,9 @@ const meetingStatuses: Record<string, string> = {
 const ownerName = (d: Detail, id: number | null) =>
   d.members.find((m) => m.id === id)?.name ?? "Atanmamış";
 
-export function Sponsorship({ detail: d }: { detail: Detail }) {
+export async function Sponsorship({ detail: d }: { detail: Detail }) {
   const s = d.sponsorship;
+  const pending = (await pendingTierTemplates(d.lead.id)).length;
   return (
     <Panel title="Sponsorluk">
       {s && (
@@ -136,7 +137,7 @@ export function Sponsorship({ detail: d }: { detail: Detail }) {
           <Button>Kaydet</Button>
         </form>
       </Disclosure>
-      <ApplyChecklistButton leadId={d.lead.id} tierLabel={s?.tier ? tiers[s.tier as keyof typeof tiers] ?? s.tier : null} pending={pendingTierTemplates(d.lead.id).length} />
+      <ApplyChecklistButton leadId={d.lead.id} tierLabel={s?.tier ? tiers[s.tier as keyof typeof tiers] ?? s.tier : null} pending={pending} />
     </Panel>
   );
 }

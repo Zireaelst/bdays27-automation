@@ -24,7 +24,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="tr" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col md:flex-row bg-background text-foreground">
-        {signedIn && <Sidebar counts={navCounts()} />}
+        {signedIn && <Sidebar counts={await navCounts()} />}
         <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">{children}</main>
       </body>
     </html>

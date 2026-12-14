@@ -5,8 +5,8 @@ import { SESSION_ROLE_LABELS, type SessionRole } from "@/lib/domain/constants";
 import { displayTime } from "@/components/ops/metrics";
 import { LogisticsForm } from "./logistics-form";
 
-export function SpeakerPanels({ leadId }: { leadId: number }) {
-  const { logistics, program } = speakerDetail(leadId);
+export async function SpeakerPanels({ leadId }: { leadId: number }) {
+  const { logistics, program } = await speakerDetail(leadId);
   return (
     <>
       <Panel title="Lojistik">

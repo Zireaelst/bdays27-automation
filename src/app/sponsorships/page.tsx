@@ -29,7 +29,7 @@ const tiers: Record<string, string> = {
 };
 export default async function SponsorshipPage({ searchParams }: { searchParams: Promise<Params> }) {
   const p = await searchParams,
-    book = sponsorBook();
+    book = await sponsorBook();
   const rows = book.rows.filter(
     (row) =>
       (!param(p, "payment") || p.payment === row.paymentStatus) &&

@@ -23,8 +23,9 @@ export default async function DeliverablesPage({ searchParams }: { searchParams:
   const p = await searchParams;
   const tab: DeliverableDirection = param(p, "tab") === "from_us" ? "from_us" : "from_them";
   const today = todayStr();
-  const all: Row[] = deliverableRows();
-  const members = activeMembers();
+  const all: Row[] = await deliverableRows();
+  const members = await activeMembers();
+  const leadChoices = await leadOptions();
   const sum = summarize(all, today);
   const filters = { status: param(p, "status"), owner: param(p, "owner"), kind: param(p, "kind"), overdue: param(p, "overdue") === "1", week: param(p, "week") === "1", q: param(p, "q") };
   const rows = filterRows(all.filter((r) => r.direction === tab), filters, today);
@@ -110,7 +111,7 @@ export default async function DeliverablesPage({ searchParams }: { searchParams:
 
       <Card className="mt-6">
         <h2 className="mb-3 font-semibold">Teslimat ekle</h2>
-        {leadOptions().length ? <AddDeliverableForm leads={leadOptions()} members={members} direction={tab} /> : <p className="text-sm opacity-65">Önce bir kayıt oluşturun.</p>}
+        {leadChoices.length ? <AddDeliverableForm leads={leadChoices} members={members} direction={tab} /> : <p className="text-sm opacity-65">Önce bir kayıt oluşturun.</p>}
       </Card>
     </>
   );

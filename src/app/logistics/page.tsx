@@ -11,7 +11,7 @@ import { dayKey, displayTime } from "@/components/ops/metrics";
 import { dayLabel, time } from "@/components/program/schedule";
 import { nights, missingInfo } from "@/components/program/travel";
 
-type Person = ReturnType<typeof logisticsOverview>[number];
+type Person = Awaited<ReturnType<typeof logisticsOverview>>[number];
 function personLink(p: Person) {
   return (
     <Link
@@ -36,8 +36,8 @@ const coverage = (value?: string) =>
   COVERAGE_LABELS[(value ?? "tbd") as CoverageParty];
 const yesNo = (v?: boolean) => (v == null ? "—" : v ? "Evet" : "Hayır");
 
-export default function Page() {
-  const people = logisticsOverview();
+export default async function Page() {
+  const people = await logisticsOverview();
   const arrivals = groupBy(
     people
       .filter((p) => p.logistics?.arrivalAt)

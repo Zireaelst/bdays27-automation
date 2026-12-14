@@ -6,8 +6,8 @@ import { allSettings } from "@/lib/queries/ops";
 import { DangerZone } from "@/components/deliverables/danger-zone";
 import { saveSettings } from "./actions";
 
-export default function SettingsPage() {
-  const values = allSettings();
+export default async function SettingsPage() {
+  const values = await allSettings();
   const integrations = [
     ["Telegram", Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID)],
     [

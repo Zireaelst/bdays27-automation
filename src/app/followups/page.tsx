@@ -25,13 +25,13 @@ export default async function FollowUpsPage({ searchParams }: PageProps<"/follow
   const noReplyDays = Math.max(1, Math.min(365, Number(one(sp.days)) || DEFAULT_NO_REPLY_DAYS));
 
   const now = new Date();
-  const queue = getFollowUpQueue(now);
+  const queue = await getFollowUpQueue(now);
   const filtered = filterQueue(queue, filters);
   // A deep-linked lead (from /today or Telegram) goes first so its composer is in view.
   const items = openLead ? [...filtered].sort((a, b) => Number(b.leadId === openLead) - Number(a.leadId === openLead)) : filtered;
-  const members = getMembers();
-  const templates = getTemplates();
-  const unanswered = getUnanswered(noReplyDays, now);
+  const members = await getMembers();
+  const templates = await getTemplates();
+  const unanswered = await getUnanswered(noReplyDays, now);
   const hasFilters = Object.values(filters).some(Boolean);
   const count = (u: string) => queue.filter((i) => i.urgency === u).length;
 

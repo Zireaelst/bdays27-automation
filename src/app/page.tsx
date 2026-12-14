@@ -30,8 +30,8 @@ const actions: Record<string, string> = {
   contacted: "temas kuruldu",
   follow_up_snoozed: "takip ertelendi",
 };
-export default function DashboardPage() {
-  const d = dashboard();
+export default async function DashboardPage() {
+  const d = await dashboard();
   const tiles = [
     ["Ulaşılan sponsor", d.sponsors + " / " + d.sponsorTarget, "/pipeline/sponsor"],
     ["Onaylı konuşmacı", d.speakers + " / " + d.speakerTarget, "/pipeline/speaker"],

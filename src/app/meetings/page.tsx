@@ -15,10 +15,11 @@ const labels: Record<string, string> = {
 export default async function MeetingsPage({ searchParams }: { searchParams: Promise<Params> }) {
   const past = (await searchParams).tab === "past",
     now = new Date().toISOString();
-  const rows = allMeetings().filter(
+  const rows = (await allMeetings()).filter(
     ({ meeting: m }) => past === (m.status !== "planned" || m.scheduledAt < now),
   );
   if (past) rows.reverse();
+  const leads = await leadChoices();
   return (
     <>
       <PageHeader title="Toplantılar" />
@@ -29,7 +30,7 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
               <Field name="Aday">
                 <select name="leadId" required defaultValue="" className={inputClass}>
                   <option value="">Aday seçin</option>
-                  {leadChoices()
+                  {leads
                     .filter((l) => !l.archived)
                     .map((l) => (
                       <option key={l.id} value={l.id}>

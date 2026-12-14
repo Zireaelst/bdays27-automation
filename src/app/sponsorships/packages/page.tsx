@@ -6,9 +6,9 @@ import { allSettings } from "@/lib/queries/ops";
 import { tierPresets } from "@/lib/queries/deliverables";
 import { deleteTemplate, moveTemplate } from "./actions";
 
-export default function PackagesPage() {
-  const presets = tierPresets();
-  const event = allSettings()[SETTING_KEYS.eventDate];
+export default async function PackagesPage() {
+  const presets = await tierPresets();
+  const event = (await allSettings())[SETTING_KEYS.eventDate];
   return (
     <>
       <Link className="mb-3 inline-block text-sm opacity-70 hover:underline" href="/sponsorships">← Sponsorluklar</Link>

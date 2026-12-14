@@ -118,9 +118,9 @@ function Deliverables({ title, items }: { title: string; items: DeliverableItem[
   );
 }
 
-export default function TodayPage() {
+export default async function TodayPage() {
   const now = new Date();
-  const { followUps, meetings, tasks, deliverables } = getAgenda(now);
+  const { followUps, meetings, tasks, deliverables } = await getAgenda(now);
   const total = followUps.overdue.length + followUps.today.length + meetings.length + tasks.length + deliverables.length;
 
   return (

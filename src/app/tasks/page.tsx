@@ -8,7 +8,7 @@ import { PRIORITY_LABELS, WORK_STATUS_LABELS, type Priority, type WorkStatus } f
 import type { Task } from "@/lib/db/schema";
 import { saveTask, setTaskStatus } from "./actions";
 
-type Choices = { members: ReturnType<typeof allMembers>; leads: ReturnType<typeof leadChoices> };
+type Choices = { members: Awaited<ReturnType<typeof allMembers>>; leads: Awaited<ReturnType<typeof leadChoices>> };
 function TaskForm({ task, members, leads, newLead }: Choices & { task?: Task; newLead?: string }) {
   return (
     <ActionForm action={saveTask} resetOnSave={!task}>
@@ -64,8 +64,8 @@ function TaskForm({ task, members, leads, newLead }: Choices & { task?: Task; ne
 }
 export default async function TasksPage({ searchParams }: { searchParams: Promise<Params> }) {
   const p = await searchParams;
-  const members = allMembers(),
-    leads = leadChoices(),
+  const members = await allMembers(),
+    leads = await leadChoices(),
     today = dayKey(new Date());
   const names = (rows: { id: number; name: string }[]) => Object.fromEntries(rows.map((r) => [r.id, r.name]));
   const memberNames = names(members),
@@ -77,7 +77,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     ["lead", "Aday", leadNames],
   ] as const;
   const byStatus = param(p, "group") === "status";
-  const rows = allTasks().filter(
+  const rows = (await allTasks()).filter(
     (t) =>
       (!param(p, "assignee") || param(p, "assignee") === String(t.assigneeId ?? "unassigned")) &&
       (!param(p, "status") || p.status === t.status) &&

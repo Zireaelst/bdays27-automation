@@ -46,15 +46,16 @@ export default async function Page({
   const kind = raw as LeadKind,
     path = "/pipeline/" + kind,
     table = p.view === "table";
-  const rows = selectRows(getLeadRows(kind), {
+  const rows = selectRows(await getLeadRows(kind), {
     owner: p.owner,
     sort: p.sort,
     dir: p.dir,
   });
-  const base = getSetting(SETTING_KEYS.baseCurrency) ?? "USD";
+  const members = await listMembers();
+  const base = (await getSetting(SETTING_KEYS.baseCurrency)) ?? "USD";
   let rates: Record<string, number> = {};
   try {
-    rates = JSON.parse(getSetting(SETTING_KEYS.fxRates) ?? "{}") ?? {};
+    rates = JSON.parse((await getSetting(SETTING_KEYS.fxRates)) ?? "{}") ?? {};
   } catch {}
   const columns = stagesFor(kind).map((stage) => {
     const group = rows.filter((r) => r.lead.stage === stage);
@@ -160,7 +161,7 @@ export default async function Page({
             defaultValue={param(p, "owner")}
             options={{
               none: "Atanmamış",
-              ...Object.fromEntries(listMembers().map((m) => [m.id, m.name])),
+              ...Object.fromEntries(members.map((m) => [m.id, m.name])),
             }}
           />
           <input type="hidden" name="view" value={table ? "table" : "board"} />

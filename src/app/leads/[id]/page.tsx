@@ -33,11 +33,11 @@ export default async function Page({
 }) {
   const { id } = await params;
   if (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id))) notFound();
-  const detail = getLeadDetail(Number(id));
+  const detail = await getLeadDetail(Number(id));
   if (!detail) notFound();
   const { lead: l, members } = detail,
     kind = l.kind as LeadKind;
-  const matches=findDuplicates({id:l.id,name:l.name,contacts:detail.people},getDuplicateCandidates());
+  const matches=findDuplicates({id:l.id,name:l.name,contacts:detail.people},await getDuplicateCandidates());
   const owner = members.find((m) => m.id === l.ownerId)?.name ?? "Atanmamış";
   return (
     <>

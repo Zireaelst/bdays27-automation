@@ -6,9 +6,9 @@ import { EXPORT_ENTITIES, EXPORT_LABELS, recentImports } from "@/lib/queries/pla
 import { getSetting } from "@/lib/services/core";
 import { ImportWizard } from "./import-wizard";
 
-export default function ImportPage() {
-  const saved = readSavedImport(getSetting(LAST_MAPPING_KEY, db));
-  const history = recentImports(db);
+export default async function ImportPage() {
+  const saved = readSavedImport(await getSetting(LAST_MAPPING_KEY, db));
+  const history = await recentImports(db);
 
   return (
     <>
