@@ -10,17 +10,18 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts",
-    "db:reset": "rm -f data/app.db* && npm run db:migrate && npm run db:seed",
+    "db:reset": "rm -rf ${PGLITE_DIR:-data/pglite} && npm run db:migrate && npm run db:seed",
     "test": "vitest run",
     "typecheck": "next typegen && tsc --noEmit",
     "digest": "tsx scripts/digest.ts",
     "telegram:setup": "tsx scripts/telegram-setup.ts",
     "smoke": "tsx scripts/smoke.ts",
-    "db:backup": "tsx scripts/backup.ts"
+    "db:backup": "tsx scripts/backup.ts",
+    "vercel-build": "npm run db:migrate && next build",
+    "db:restore": "tsx scripts/restore.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",
-    "better-sqlite3": "^13.2.0",
     "date-fns": "^4.4.0",
     "drizzle-orm": "^0.45.4",
     "next": "16.5.1",
@@ -32,7 +33,6 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^24.19.4",
     "@types/papaparse": "^5.5.2",
     "@types/react": "^19",
@@ -46,7 +46,6 @@
     "vitest": "^5.1.2"
   },
   "allowScripts": {
-    "better-sqlite3@13.2.0": true,
     "esbuild@0.18.20": true,
     "esbuild@0.25.12": true,
     "esbuild@0.28.2": true
