@@ -2,9 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   /* config options here */
-  // Internal single-user app reading local SQLite: classic request-time rendering is simpler.
+  // Internal single-user app: classic request-time rendering is simpler.
   cacheComponents: false,
-  serverExternalPackages: ["better-sqlite3"],
+  serverExternalPackages: ["@electric-sql/pglite"],
   turbopack: {
     rules: {
       "*.css": {
