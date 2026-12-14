@@ -158,7 +158,7 @@ export async function deleteContact(id: number, person: number) {
   await requireAuth();
   await mutate(id, async (_lead, tx) => {
     const row = await scopedContact(id, idSchema.parse(person), tx);
-    await tx.delete(contacts).where(eq(contacts.id, person)).run();
+    await tx.delete(contacts).where(eq(contacts.id, person));
     if (row.isPrimary) {
       const [next] = await tx
         .select()
@@ -262,13 +262,13 @@ export async function noReply(id: number, point: number) {
 export async function snooze(id: number, f: FormData) {
   await requireAuth();
   const days = z.enum(["3", "7", "14"]).parse(f.get("days"));
-  await mutate(id, (_lead, tx) =>
-    snoozeFollowUp(
+  await mutate(id, async (_lead, tx) => {
+    await snoozeFollowUp(
       id,
       new Date(Date.now() + Number(days) * 86400000).toISOString(),
       tx,
-    ),
-  );
+    );
+  });
 }
 export async function setIntervalDays(id: number, f: FormData) {
   await requireAuth();

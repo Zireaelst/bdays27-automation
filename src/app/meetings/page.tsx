@@ -1,7 +1,19 @@
 import Link from "next/link";
-import { Badge, Button, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  PageHeader,
+} from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ops/action-form";
-import { Disclosure, Field, fields, inputClass, type Params } from "@/components/ops/forms";
+import {
+  Disclosure,
+  Field,
+  fields,
+  inputClass,
+  type Params,
+} from "@/components/ops/forms";
 import { displayTime } from "@/components/ops/metrics";
 import { allMeetings, leadChoices } from "@/lib/queries/ops";
 import { advanceLead, createMeeting, finishMeeting } from "./actions";
@@ -12,11 +24,16 @@ const labels: Record<string, string> = {
   cancelled: "İptal edildi",
   no_show: "Katılmadı",
 };
-export default async function MeetingsPage({ searchParams }: { searchParams: Promise<Params> }) {
+export default async function MeetingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Params>;
+}) {
   const past = (await searchParams).tab === "past",
     now = new Date().toISOString();
   const rows = (await allMeetings()).filter(
-    ({ meeting: m }) => past === (m.status !== "planned" || m.scheduledAt < now),
+    ({ meeting: m }) =>
+      past === (m.status !== "planned" || m.scheduledAt < now),
   );
   if (past) rows.reverse();
   const leads = await leadChoices();
@@ -28,7 +45,12 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
           <ActionForm action={createMeeting} resetOnSave>
             <div className={fields}>
               <Field name="Aday">
-                <select name="leadId" required defaultValue="" className={inputClass}>
+                <select
+                  name="leadId"
+                  required
+                  defaultValue=""
+                  className={inputClass}
+                >
                   <option value="">Aday seçin</option>
                   {leads
                     .filter((l) => !l.archived)
@@ -40,10 +62,20 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
                 </select>
               </Field>
               <Field name="Başlık">
-                <input required maxLength={300} className={inputClass} name="title" />
+                <input
+                  required
+                  maxLength={300}
+                  className={inputClass}
+                  name="title"
+                />
               </Field>
               <Field name="Tarih ve saat (İstanbul)">
-                <input required className={inputClass} type="datetime-local" name="scheduledAt" />
+                <input
+                  required
+                  className={inputClass}
+                  type="datetime-local"
+                  name="scheduledAt"
+                />
               </Field>
               <Field name="Süre (dakika)">
                 <input
@@ -77,7 +109,9 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
             <Link
               key={String(title)}
               aria-current={value === past ? "page" : undefined}
-              className={value === past ? "border-b-2 pb-1 font-semibold" : "opacity-70"}
+              className={
+                value === past ? "border-b-2 pb-1 font-semibold" : "opacity-70"
+              }
               href={value ? "/meetings?tab=past" : "/meetings"}
             >
               {title}
@@ -88,7 +122,9 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
           <Card key={m.id} id={"meeting-" + m.id} className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-semibold">{m.title}</h2>
-              <Badge tone={m.status === "done" ? "green" : "neutral"}>{labels[m.status]}</Badge>
+              <Badge tone={m.status === "done" ? "green" : "neutral"}>
+                {labels[m.status]}
+              </Badge>
             </div>
             <p className="text-sm">
               {displayTime(m.scheduledAt)} · {m.durationMin} dk ·{" "}
@@ -97,14 +133,20 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
               </Link>
             </p>
             {m.location && <p className="text-sm">Konum · {m.location}</p>}
-            {m.attendees && <p className="text-sm">Katılımcılar · {m.attendees}</p>}
+            {m.attendees && (
+              <p className="text-sm">Katılımcılar · {m.attendees}</p>
+            )}
             {m.link && /^https?:\/\//i.test(m.link) && (
               <a className="text-sm underline" href={m.link}>
                 Toplantıya katıl
               </a>
             )}
-            {m.outcome && <p className="text-sm font-medium">Sonuç · {m.outcome}</p>}
-            {m.notes && <p className="whitespace-pre-wrap text-sm">{m.notes}</p>}
+            {m.outcome && (
+              <p className="text-sm font-medium">Sonuç · {m.outcome}</p>
+            )}
+            {m.notes && (
+              <p className="whitespace-pre-wrap text-sm">{m.notes}</p>
+            )}
             {m.status === "planned" && (
               <>
                 <Disclosure title="Toplantıyı tamamla">
@@ -125,7 +167,9 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
                     <ActionForm key={status} action={finishMeeting}>
                       <input type="hidden" name="id" value={m.id} />
                       <input type="hidden" name="status" value={status} />
-                      <Button variant="secondary">{status === "cancelled" ? "İptal et" : "Katılmadı"}</Button>
+                      <Button variant="secondary">
+                        {status === "cancelled" ? "İptal et" : "Katılmadı"}
+                      </Button>
                     </ActionForm>
                   ))}
                 </div>
@@ -133,20 +177,34 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
             )}
             {m.status === "done" && !archived && (
               <div className="flex flex-wrap items-center gap-3">
-                <Link className="text-sm underline" href={"/tasks?newLead=" + m.leadId}>
+                <Link
+                  className="text-sm underline"
+                  href={"/tasks?newLead=" + m.leadId}
+                >
                   Meet sonrası görev ekle
                 </Link>
-                {["target", "invited", "first_contact", "awaiting_reply"].includes(stage) && (
+                {[
+                  "target",
+                  "invited",
+                  "first_contact",
+                  "awaiting_reply",
+                ].includes(stage) && (
                   <ActionForm action={advanceLead}>
                     <input type="hidden" name="id" value={m.id} />
-                    <Button variant="secondary">Adayı Meet aşamasına taşı</Button>
+                    <Button variant="secondary">
+                      Adayı Meet aşamasına taşı
+                    </Button>
                   </ActionForm>
                 )}
               </div>
             )}
           </Card>
         ))}
-        {!rows.length && <EmptyState>{past ? "Geçmiş toplantı yok." : "Yaklaşan toplantı yok."}</EmptyState>}
+        {!rows.length && (
+          <EmptyState>
+            {past ? "Geçmiş toplantı yok." : "Yaklaşan toplantı yok."}
+          </EmptyState>
+        )}
       </div>
     </>
   );

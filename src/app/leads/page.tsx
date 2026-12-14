@@ -93,7 +93,10 @@ export default async function Page({
         </form>
       </Card>
       <BulkSelection
-        rows={rows.map(({ lead }) => ({ id: lead.id, kind: lead.kind as LeadKind }))}
+        rows={rows.map(({ lead }) => ({
+          id: lead.id,
+          kind: lead.kind as LeadKind,
+        }))}
         members={members}
         tags={tags}
       >

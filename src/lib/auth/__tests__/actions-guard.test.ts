@@ -1,13 +1,23 @@
 // Every Server Action must reject a caller without a session: the proxy alone is not enough.
-import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import fs from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { DB } from "@/lib/db";
+import { createTestDb } from "@/lib/db/migrate";
 
-vi.hoisted(() => {
-  process.env.DATABASE_PATH = ":memory:";
-});
-vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
+const testDb = vi.hoisted(() => ({ current: undefined as unknown as DB }));
+vi.mock("@/lib/db", async (orig) => ({
+  ...(await orig<typeof import("@/lib/db")>()),
+  db: new Proxy({} as DB, {
+    get(_target, prop) {
+      const value = Reflect.get(testDb.current, prop, testDb.current);
+      return typeof value === "function" ? value.bind(testDb.current) : value;
+    },
+  }),
+}));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: () => undefined }),
+}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 import * as deliverables from "@/app/deliverables/actions";
@@ -48,8 +58,8 @@ const modules = {
   "today/actions.ts": today,
 };
 
-beforeAll(() => {
-  migrate(db, { migrationsFolder: "drizzle" });
+beforeAll(async () => {
+  testDb.current = await createTestDb();
   vi.stubEnv("APP_PASSWORD", "secret");
   vi.stubEnv("SESSION_SECRET", "key");
 });
@@ -60,16 +70,26 @@ afterAll(() => {
 describe("server actions without a session", () => {
   it("covers every actions.ts under src/app", () => {
     const root = path.resolve("src/app");
-    const found = (fs.readdirSync(root, { recursive: true }) as string[]).filter((f) => path.basename(f) === "actions.ts");
+    const found = (
+      fs.readdirSync(root, { recursive: true }) as string[]
+    ).filter((f) => path.basename(f) === "actions.ts");
     expect(found.sort()).toEqual(Object.keys(modules).sort());
   });
 
   const actions = Object.entries(modules).flatMap(([file, mod]) =>
-    Object.entries(mod).map(([name, fn]) => [`${file} ${name}`, fn as (...args: unknown[]) => Promise<unknown>] as const),
+    Object.entries(mod).map(
+      ([name, fn]) =>
+        [
+          `${file} ${name}`,
+          fn as (...args: unknown[]) => Promise<unknown>,
+        ] as const,
+    ),
   );
 
   it.each(actions)("%s is rejected and writes nothing", async (_, action) => {
-    await expect(action(new FormData(), new FormData(), new FormData())).rejects.toThrow("Oturum");
-    expect(db.select().from(activityLog).all()).toEqual([]);
+    await expect(
+      action(new FormData(), new FormData(), new FormData()),
+    ).rejects.toThrow("Oturum");
+    expect(await db.select().from(activityLog)).toEqual([]);
   });
 });

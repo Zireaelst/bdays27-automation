@@ -137,7 +137,13 @@ export async function Sponsorship({ detail: d }: { detail: Detail }) {
           <Button>Kaydet</Button>
         </form>
       </Disclosure>
-      <ApplyChecklistButton leadId={d.lead.id} tierLabel={s?.tier ? tiers[s.tier as keyof typeof tiers] ?? s.tier : null} pending={pending} />
+      <ApplyChecklistButton
+        leadId={d.lead.id}
+        tierLabel={
+          s?.tier ? (tiers[s.tier as keyof typeof tiers] ?? s.tier) : null
+        }
+        pending={pending}
+      />
     </Panel>
   );
 }
