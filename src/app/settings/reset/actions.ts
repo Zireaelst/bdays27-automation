@@ -20,6 +20,7 @@ const schema = z.object({
   keepTemplates: flag,
   keepTierPresets: flag,
   keepSettings: flag,
+  backupDownloaded: flag,
 });
 
 export type ResetResult = { error: string | null; backup?: string };
@@ -32,12 +33,20 @@ export async function clearDemoData(form: FormData): Promise<ResetResult> {
   });
   if (!parsed.success)
     return { error: parsed.error.issues.map((i) => i.message).join(" ") };
-  const { keepTemplates, keepTierPresets, keepSettings } = parsed.data;
+  const { keepTemplates, keepTierPresets, keepSettings, backupDownloaded } =
+    parsed.data;
   const opts = { keepTemplates, keepTierPresets, keepSettings };
-  let backup: string;
+  let backup: string | undefined;
   try {
-    backup = (await backupDatabase(process.env.DATABASE_PATH ?? "data/app.db"))
-      .target;
+    if (process.env.VERCEL) {
+      // Read-only filesystem: the user downloads /api/backup first and confirms it.
+      if (!backupDownloaded)
+        return {
+          error: "Önce yedeği indirip “Yedeği indirdim” kutusunu işaretleyin.",
+        };
+    } else {
+      backup = (await backupDatabase(db)).target;
+    }
   } catch (e) {
     return {
       error: `Yedek alınamadı, hiçbir şey silinmedi: ${e instanceof Error ? e.message : e}`,
@@ -48,7 +57,7 @@ export async function clearDemoData(form: FormData): Promise<ResetResult> {
   await logActivity({
     entityType: "settings",
     action: "data_cleared",
-    details: { ...opts, backup },
+    details: { ...opts, backup: backup ?? "downloaded" },
   });
   for (const p of [
     "/",

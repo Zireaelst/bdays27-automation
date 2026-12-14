@@ -47,10 +47,11 @@ export async function backupDatabase(
   db: DB = defaultDb,
   { dir = "data/backups", now = new Date(), keep = KEEP_BACKUPS } = {},
 ) {
-  const target = path.join(dir, `backup-${format(now, "yyyyMMdd-HHmm")}.json`);
+  const root = path.resolve(/* turbopackIgnore: true */ dir);
+  const target = path.join(root, `backup-${format(now, "yyyyMMdd-HHmm")}.json`);
   const partial = `${target}.${process.pid}.partial`;
   const data = JSON.stringify(await dumpDatabase(db));
-  fs.mkdirSync(dir, { recursive: true });
+  fs.mkdirSync(root, { recursive: true });
   try {
     fs.writeFileSync(partial, data, { mode: 0o600 });
     fs.renameSync(partial, target);
@@ -58,11 +59,11 @@ export async function backupDatabase(
     fs.rmSync(partial, { force: true });
   }
   const removed = fs
-    .readdirSync(dir)
+    .readdirSync(root)
     .filter((f) => BACKUP_NAME.test(f))
     .sort()
     .slice(0, -keep);
-  for (const file of removed) fs.rmSync(path.join(dir, file));
+  for (const file of removed) fs.rmSync(path.join(root, file));
   return { target, removed };
 }
 

@@ -4,17 +4,33 @@ import { useRouter } from "next/navigation";
 import { Modal } from "./modal";
 import type { searchWorkspace } from "@/lib/queries/ops";
 
-type Result = ReturnType<typeof searchWorkspace>[number];
+type Result = Awaited<ReturnType<typeof searchWorkspace>>[number];
 const shortcuts = [
-  { id: 1, kind: "İşlem", title: "Yeni kayıt", detail: null, href: "/leads/new" },
-  { id: 2, kind: "İşlem", title: "Yeni görev", detail: null, href: "/tasks?new=1" },
+  {
+    id: 1,
+    kind: "İşlem",
+    title: "Yeni kayıt",
+    detail: null,
+    href: "/leads/new",
+  },
+  {
+    id: 2,
+    kind: "İşlem",
+    title: "Yeni görev",
+    detail: null,
+    href: "/tasks?new=1",
+  },
   { id: 3, kind: "İşlem", title: "Bugün", detail: null, href: "/today" },
 ];
 
 export function CommandPalette({ close }: { close: () => void }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const [response, setResponse] = useState<{ query: string; results: Result[]; error?: boolean }>();
+  const [response, setResponse] = useState<{
+    query: string;
+    results: Result[];
+    error?: boolean;
+  }>();
   const [index, setIndex] = useState(0);
   const list = useRef<HTMLUListElement>(null);
   const term = query.trim();
@@ -23,15 +39,19 @@ export function CommandPalette({ close }: { close: () => void }) {
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
-        const res = await fetch("/api/search?" + new URLSearchParams({ q: term }), {
-          signal: controller.signal,
-          cache: "no-store",
-        });
+        const res = await fetch(
+          "/api/search?" + new URLSearchParams({ q: term }),
+          {
+            signal: controller.signal,
+            cache: "no-store",
+          },
+        );
         if (!res.ok) throw new Error();
         const results: Result[] = await res.json();
         if (!controller.signal.aborted) setResponse({ query: term, results });
       } catch {
-        if (!controller.signal.aborted) setResponse({ query: term, results: [], error: true });
+        if (!controller.signal.aborted)
+          setResponse({ query: term, results: [], error: true });
       }
     }, 150);
     return () => {
@@ -67,7 +87,9 @@ export function CommandPalette({ close }: { close: () => void }) {
           aria-autocomplete="list"
           aria-expanded="true"
           aria-controls="command-results"
-          aria-activedescendant={options.length ? "command-result-" + selected : undefined}
+          aria-activedescendant={
+            options.length ? "command-result-" + selected : undefined
+          }
           placeholder="Kayıt, kişi veya görev ara…"
           maxLength={160}
           value={query}
@@ -80,7 +102,10 @@ export function CommandPalette({ close }: { close: () => void }) {
             if (e.nativeEvent.isComposing || !options.length) return;
             if (e.key === "ArrowDown" || e.key === "ArrowUp") {
               e.preventDefault();
-              setIndex((selected + (e.key === "ArrowDown" ? 1 : -1) + options.length) % options.length);
+              setIndex(
+                (selected + (e.key === "ArrowDown" ? 1 : -1) + options.length) %
+                  options.length,
+              );
             } else if (e.key === "Enter") {
               e.preventDefault();
               choose(options[selected].href);
@@ -124,7 +149,11 @@ export function CommandPalette({ close }: { close: () => void }) {
           >
             <div className="min-w-0">
               <div className="truncate text-sm font-medium">{option.title}</div>
-              {option.detail && <div className="truncate text-xs opacity-65">{option.detail}</div>}
+              {option.detail && (
+                <div className="truncate text-xs opacity-65">
+                  {option.detail}
+                </div>
+              )}
             </div>
             <span className="shrink-0 text-xs opacity-65">{option.kind}</span>
           </li>

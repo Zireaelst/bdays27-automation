@@ -1,8 +1,13 @@
-import { CHANNELS, CHANNEL_LABELS, LEAD_KIND_LABELS, STAGE_LABELS } from "@/lib/domain/constants";
+import {
+  CHANNELS,
+  CHANNEL_LABELS,
+  LEAD_KIND_LABELS,
+  STAGE_LABELS,
+} from "@/lib/domain/constants";
 import type { dashboard } from "@/lib/queries/dashboard";
 import { Panel } from "@/components/ops/forms";
 
-type Data = ReturnType<typeof dashboard>;
+type Data = Awaited<ReturnType<typeof dashboard>>;
 const colors = {
   email: "#2563eb",
   whatsapp: "#15803d",
@@ -13,7 +18,11 @@ const colors = {
   in_person: "#9333ea",
   other: "#be185d",
 };
-export function Charts({ funnels, weeks, mix }: Pick<Data, "funnels" | "weeks" | "mix">) {
+export function Charts({
+  funnels,
+  weeks,
+  mix,
+}: Pick<Data, "funnels" | "weeks" | "mix">) {
   const peak = Math.max(1, ...weeks.map((w) => w.total)),
     total = weeks.reduce((s, w) => s + w.total, 0);
   return (
@@ -22,7 +31,9 @@ export function Charts({ funnels, weeks, mix }: Pick<Data, "funnels" | "weeks" |
         <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
           {funnels.map(({ kind, stages }) => (
             <section key={kind}>
-              <h3 className="mb-3 text-sm font-semibold">{LEAD_KIND_LABELS[kind]}</h3>
+              <h3 className="mb-3 text-sm font-semibold">
+                {LEAD_KIND_LABELS[kind]}
+              </h3>
               <dl className="space-y-2">
                 {stages.map(({ stage, count }) => (
                   <div key={stage}>
@@ -33,7 +44,12 @@ export function Charts({ funnels, weeks, mix }: Pick<Data, "funnels" | "weeks" |
                     <div className="mt-1 h-1 rounded bg-black/5 dark:bg-white/10">
                       <div
                         className="h-full rounded bg-teal-600"
-                        style={{ width: (100 * count) / Math.max(1, ...stages.map((s) => s.count)) + "%" }}
+                        style={{
+                          width:
+                            (100 * count) /
+                              Math.max(1, ...stages.map((s) => s.count)) +
+                            "%",
+                        }}
                       />
                     </div>
                   </div>
@@ -47,18 +63,25 @@ export function Charts({ funnels, weeks, mix }: Pick<Data, "funnels" | "weeks" |
         <Panel title="Haftalık temaslar · Son 8 hafta">
           <div className="space-y-2">
             {weeks.map((w) => (
-              <div key={w.start} className="grid grid-cols-[5rem_1fr_2rem] items-center gap-2 text-xs">
+              <div
+                key={w.start}
+                className="grid grid-cols-[5rem_1fr_2rem] items-center gap-2 text-xs"
+              >
                 <span>
-                  {new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short" }).format(
-                    new Date(w.start + "T12:00:00Z"),
-                  )}
+                  {new Intl.DateTimeFormat("tr-TR", {
+                    day: "numeric",
+                    month: "short",
+                  }).format(new Date(w.start + "T12:00:00Z"))}
                 </span>
                 <div className="flex h-3 overflow-hidden rounded bg-black/5 dark:bg-white/10">
                   {CHANNELS.map((c) => (
                     <span
                       key={c}
                       title={CHANNEL_LABELS[c] + " · " + w.counts[c]}
-                      style={{ width: (100 * w.counts[c]) / peak + "%", background: colors[c] }}
+                      style={{
+                        width: (100 * w.counts[c]) / peak + "%",
+                        background: colors[c],
+                      }}
                     />
                   ))}
                 </div>
@@ -67,7 +90,9 @@ export function Charts({ funnels, weeks, mix }: Pick<Data, "funnels" | "weeks" |
             ))}
           </div>
           <details className="mt-3 text-xs">
-            <summary className="cursor-pointer">Haftalık kanal değerleri</summary>
+            <summary className="cursor-pointer">
+              Haftalık kanal değerleri
+            </summary>
             <div className="mt-2 overflow-x-auto">
               <table className="w-full text-left [&_td]:p-1 [&_th]:p-1">
                 <thead>
@@ -97,12 +122,17 @@ export function Charts({ funnels, weeks, mix }: Pick<Data, "funnels" | "weeks" |
             {CHANNELS.map((c) => (
               <div key={c} className="flex justify-between text-sm">
                 <dt>
-                  <span className="mr-2 inline-block size-2 rounded-full" style={{ background: colors[c] }} />
+                  <span
+                    className="mr-2 inline-block size-2 rounded-full"
+                    style={{ background: colors[c] }}
+                  />
                   {CHANNEL_LABELS[c]}
                 </dt>
                 <dd>
                   {mix[c]}{" "}
-                  <span className="opacity-65">(%{total ? Math.round((100 * mix[c]) / total) : 0})</span>
+                  <span className="opacity-65">
+                    (%{total ? Math.round((100 * mix[c]) / total) : 0})
+                  </span>
                 </dd>
               </div>
             ))}

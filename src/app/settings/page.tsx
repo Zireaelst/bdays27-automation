@@ -104,7 +104,7 @@ export default async function SettingsPage() {
             ))}
           </dl>
         </Panel>
-        <DangerZone />
+        <DangerZone hosted={!!process.env.VERCEL} />
       </div>
     </>
   );
