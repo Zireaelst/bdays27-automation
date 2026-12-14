@@ -2,7 +2,7 @@
 import { requireAuth } from "@/lib/auth/require";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/lib/db";
+import { db, type DB } from "@/lib/db";
 import {
   leads,
   contacts,
@@ -47,50 +47,56 @@ import {
 export async function updateLead(id: number, f: FormData) {
   await requireAuth();
   const patch = leadSchema.parse(values(f));
-  mutate(id, () => {
-    db.update(leads)
+  await mutate(id, async (_lead, tx) => {
+    await tx
+      .update(leads)
       .set({ ...patch, updatedAt: nowIso() })
-      .where(eq(leads.id, id))
-      .run();
-    logActivity({
-      leadId: id,
-      entityId: id,
-      entityType: "lead",
-      action: "updated",
-    });
+      .where(eq(leads.id, id));
+    await logActivity(
+      {
+        leadId: id,
+        entityId: id,
+        entityType: "lead",
+        action: "updated",
+      },
+      tx,
+    );
   });
 }
 export async function archiveLead(id: number, archived: boolean) {
   await requireAuth();
-  mutate(id, () => {
-    db.update(leads)
+  await mutate(id, async (_lead, tx) => {
+    await tx
+      .update(leads)
       .set({ archived: z.boolean().parse(archived) })
-      .where(eq(leads.id, id))
-      .run();
-    refreshLeadDerived(id);
-    logActivity({
-      leadId: id,
-      entityId: id,
-      entityType: "lead",
-      action: archived ? "archived" : "restored",
-    });
+      .where(eq(leads.id, id));
+    await refreshLeadDerived(id, tx);
+    await logActivity(
+      {
+        leadId: id,
+        entityId: id,
+        entityType: "lead",
+        action: archived ? "archived" : "restored",
+      },
+      tx,
+    );
   });
 }
 export async function setStage(id: number, f: FormData) {
   await requireAuth();
-  mutate(id, (lead) => {
+  await mutate(id, async (lead, tx) => {
     const stage = z
       .enum(stagesFor(lead.kind as LeadKind))
       .parse(f.get("stage"));
-    changeStage(id, stage);
+    await changeStage(id, stage, tx);
   });
 }
-function scopedContact(id: number, person: number) {
-  const row = db
+async function scopedContact(id: number, person: number, tx: DB) {
+  const [row] = await tx
     .select()
     .from(contacts)
     .where(and(eq(contacts.id, person), eq(contacts.leadId, id)))
-    .get();
+    .limit(1);
   if (!row) throw new Error("Kişi bu kayda ait değil.");
   return row;
 }
@@ -102,74 +108,80 @@ export async function saveContact(
   await requireAuth();
   const { contactName, ...channels } = contactSchema.parse(values(f)),
     name = requiredText.parse(contactName);
-  mutate(id, () => {
+  await mutate(id, async (_lead, tx) => {
     const current =
-      person === null ? null : scopedContact(id, idSchema.parse(person));
-    const another = db
-      .select()
-      .from(contacts)
-      .where(eq(contacts.leadId, id))
-      .orderBy(desc(contacts.isPrimary), asc(contacts.id))
-      .all()
-      .find((c) => c.id !== person);
+      person === null
+        ? null
+        : await scopedContact(id, idSchema.parse(person), tx);
+    const another = (
+      await tx
+        .select()
+        .from(contacts)
+        .where(eq(contacts.leadId, id))
+        .orderBy(desc(contacts.isPrimary), asc(contacts.id))
+    ).find((c) => c.id !== person);
     const isPrimary = f.has("isPrimary") || !another;
     if (isPrimary)
-      db.update(contacts)
+      await tx
+        .update(contacts)
         .set({ isPrimary: false })
-        .where(eq(contacts.leadId, id))
-        .run();
+        .where(eq(contacts.leadId, id));
     else if (current?.isPrimary && another)
-      db.update(contacts)
+      await tx
+        .update(contacts)
         .set({ isPrimary: true })
-        .where(eq(contacts.id, another.id))
-        .run();
+        .where(eq(contacts.id, another.id));
     const patch = { name, ...channels, isPrimary };
-    const saved = current
-      ? db
+    const [saved] = current
+      ? await tx
           .update(contacts)
           .set(patch)
           .where(eq(contacts.id, current.id))
           .returning()
-          .get()
-      : db
+      : await tx
           .insert(contacts)
           .values({ ...patch, leadId: id })
-          .returning()
-          .get();
-    logActivity({
-      leadId: id,
-      entityId: saved.id,
-      entityType: "contact",
-      action: current ? "updated" : "created",
-      details: { name },
-    });
+          .returning();
+    await logActivity(
+      {
+        leadId: id,
+        entityId: saved.id,
+        entityType: "contact",
+        action: current ? "updated" : "created",
+        details: { name },
+      },
+      tx,
+    );
   });
 }
 export async function deleteContact(id: number, person: number) {
   await requireAuth();
-  mutate(id, () => {
-    const row = scopedContact(id, idSchema.parse(person));
-    db.delete(contacts).where(eq(contacts.id, person)).run();
+  await mutate(id, async (_lead, tx) => {
+    const row = await scopedContact(id, idSchema.parse(person), tx);
+    await tx.delete(contacts).where(eq(contacts.id, person)).run();
     if (row.isPrimary) {
-      const next = db
+      const [next] = await tx
         .select()
         .from(contacts)
         .where(eq(contacts.leadId, id))
         .orderBy(asc(contacts.id))
-        .get();
+        .limit(1);
       if (next)
-        db.update(contacts)
+        await tx
+          .update(contacts)
           .set({ isPrimary: true })
-          .where(eq(contacts.id, next.id))
-          .run();
+          .where(eq(contacts.id, next.id));
     }
-    logActivity({
-      leadId: id,
-      entityId: person,
-      entityType: "contact",
-      action: "deleted",
-      details: { name: row.name },
-    });
+    await logActivity(
+      {
+        leadId: id,
+        entityId: person,
+        entityType: "contact",
+        action: "deleted",
+        details: { name: row.name },
+      },
+      tx,
+    );
   });
 }
 export async function addTouch(id: number, f: FormData) {
@@ -184,40 +196,46 @@ export async function addTouch(id: number, f: FormData) {
       summary: optionalText,
     })
     .parse(values(f));
-  mutate(id, () => {
-    if (input.contactId) scopedContact(id, input.contactId);
-    recordTouchpoint({
-      ...input,
-      occurredAt: input.occurredAt || undefined,
-      leadId: id,
-      isFollowUp: f.has("isFollowUp"),
-    });
+  await mutate(id, async (_lead, tx) => {
+    if (input.contactId) await scopedContact(id, input.contactId, tx);
+    await recordTouchpoint(
+      {
+        ...input,
+        occurredAt: input.occurredAt || undefined,
+        leadId: id,
+        isFollowUp: f.has("isFollowUp"),
+      },
+      tx,
+    );
   });
 }
 export async function quickReply(id: number) {
   await requireAuth();
-  mutate(id, () => {
-    const last = db
+  await mutate(id, async (_lead, tx) => {
+    const [last] = await tx
       .select()
       .from(touchpoints)
       .where(
         and(eq(touchpoints.leadId, id), eq(touchpoints.direction, "outbound")),
       )
       .orderBy(desc(touchpoints.occurredAt), desc(touchpoints.id))
-      .get();
+      .limit(1);
     if (last)
-      recordTouchpoint({
-        leadId: id,
-        channel: z.enum(CHANNELS).parse(last.channel),
-        contactId: last.contactId,
-        direction: "inbound",
-      });
+      await recordTouchpoint(
+        {
+          leadId: id,
+          channel: z.enum(CHANNELS).parse(last.channel),
+          contactId: last.contactId,
+          direction: "inbound",
+        },
+        tx,
+      );
   });
 }
 export async function noReply(id: number, point: number) {
   await requireAuth();
-  mutate(id, () => {
-    const changed = db
+  await mutate(id, async (_lead, tx) => {
+    const changed = await tx
       .update(touchpoints)
       .set({ replyStatus: "no_reply" })
       .where(
@@ -228,23 +246,27 @@ export async function noReply(id: number, point: number) {
           eq(touchpoints.replyStatus, "pending"),
         ),
       )
-      .run();
-    if (changed.changes)
-      logActivity({
-        leadId: id,
-        entityType: "touchpoint",
-        entityId: point,
-        action: "no_reply",
-      });
+      .returning({ id: touchpoints.id });
+    if (changed.length)
+      await logActivity(
+        {
+          leadId: id,
+          entityType: "touchpoint",
+          entityId: point,
+          action: "no_reply",
+        },
+        tx,
+      );
   });
 }
 export async function snooze(id: number, f: FormData) {
   await requireAuth();
   const days = z.enum(["3", "7", "14"]).parse(f.get("days"));
-  mutate(id, () =>
+  await mutate(id, (_lead, tx) =>
     snoozeFollowUp(
       id,
       new Date(Date.now() + Number(days) * 86400000).toISOString(),
+      tx,
     ),
   );
 }
@@ -252,19 +274,22 @@ export async function setIntervalDays(id: number, f: FormData) {
   await requireAuth();
   const days =
     z.union([z.literal(""), idSchema.max(3650)]).parse(f.get("days")) || null;
-  mutate(id, () => {
-    db.update(leads)
+  await mutate(id, async (_lead, tx) => {
+    await tx
+      .update(leads)
       .set({ followUpIntervalDays: days })
-      .where(eq(leads.id, id))
-      .run();
-    refreshLeadDerived(id);
-    logActivity({
-      leadId: id,
-      entityType: "lead",
-      entityId: id,
-      action: "interval_changed",
-      details: { days },
-    });
+      .where(eq(leads.id, id));
+    await refreshLeadDerived(id, tx);
+    await logActivity(
+      {
+        leadId: id,
+        entityType: "lead",
+        entityId: id,
+        action: "interval_changed",
+        details: { days },
+      },
+      tx,
+    );
   });
 }
 
@@ -292,26 +317,28 @@ export async function saveSponsorship(id: number, f: FormData) {
       expectations: optionalText,
     })
     .parse(values(f));
-  mutate(id, (lead) => {
+  await mutate(id, async (lead, tx) => {
     if (lead.kind !== "sponsor")
       throw new Error(
         "Sponsorluk yalnızca sponsor kayıtlarında kullanılabilir.",
       );
-    const saved = db
+    const [saved] = await tx
       .insert(sponsorships)
       .values({ ...patch, leadId: id })
       .onConflictDoUpdate({
         target: sponsorships.leadId,
         set: { ...patch, updatedAt: nowIso() },
       })
-      .returning()
-      .get();
-    logActivity({
-      leadId: id,
-      entityType: "sponsorship",
-      entityId: saved.id,
-      action: "updated",
-    });
+      .returning();
+    await logActivity(
+      {
+        leadId: id,
+        entityType: "sponsorship",
+        entityId: saved.id,
+        action: "updated",
+      },
+      tx,
+    );
   });
 }
 export async function addDeliverable(id: number, f: FormData) {
@@ -324,26 +351,28 @@ export async function addDeliverable(id: number, f: FormData) {
       ownerId: nullableId,
     })
     .parse(values(f));
-  mutate(id, () => {
-    const row = db
+  await mutate(id, async (_lead, tx) => {
+    const [row] = await tx
       .insert(deliverables)
       .values({ ...data, leadId: id })
-      .returning()
-      .get();
-    logActivity({
-      leadId: id,
-      entityType: "deliverable",
-      entityId: row.id,
-      action: "created",
-      details: { title: row.title },
-    });
+      .returning();
+    await logActivity(
+      {
+        leadId: id,
+        entityType: "deliverable",
+        entityId: row.id,
+        action: "created",
+        details: { title: row.title },
+      },
+      tx,
+    );
   });
 }
 export async function setDeliverable(id: number, item: number, f: FormData) {
   await requireAuth();
   const status = z.enum(WORK_STATUSES).parse(f.get("status"));
-  mutate(id, () => {
-    const row = db
+  await mutate(id, async (_lead, tx) => {
+    const [row] = await tx
       .update(deliverables)
       .set({ status })
       .where(
@@ -352,16 +381,18 @@ export async function setDeliverable(id: number, item: number, f: FormData) {
           eq(deliverables.leadId, id),
         ),
       )
-      .returning()
-      .get();
+      .returning();
     if (row)
-      logActivity({
-        leadId: id,
-        entityType: "deliverable",
-        entityId: row.id,
-        action: "status_changed",
-        details: { title: row.title, status },
-      });
+      await logActivity(
+        {
+          leadId: id,
+          entityType: "deliverable",
+          entityId: row.id,
+          action: "status_changed",
+          details: { title: row.title, status },
+        },
+        tx,
+      );
   });
 }
 export async function addMeeting(id: number, f: FormData) {
@@ -374,26 +405,28 @@ export async function addMeeting(id: number, f: FormData) {
       link: z.union([z.httpUrl(), z.literal("")]).transform((v) => v || null),
     })
     .parse(values(f));
-  mutate(id, () => {
-    const row = db
+  await mutate(id, async (_lead, tx) => {
+    const [row] = await tx
       .insert(meetings)
       .values({ ...data, leadId: id })
-      .returning()
-      .get();
-    logActivity({
-      leadId: id,
-      entityType: "meeting",
-      entityId: row.id,
-      action: "created",
-      details: { title: row.title },
-    });
+      .returning();
+    await logActivity(
+      {
+        leadId: id,
+        entityType: "meeting",
+        entityId: row.id,
+        action: "created",
+        details: { title: row.title },
+      },
+      tx,
+    );
   });
 }
 export async function finishMeeting(id: number, item: number, f: FormData) {
   await requireAuth();
   const outcome = requiredText.parse(f.get("outcome"));
-  mutate(id, () => {
-    const row = db
+  await mutate(id, async (_lead, tx) => {
+    const [row] = await tx
       .update(meetings)
       .set({ status: "done", outcome })
       .where(
@@ -403,16 +436,18 @@ export async function finishMeeting(id: number, item: number, f: FormData) {
           eq(meetings.status, "planned"),
         ),
       )
-      .returning()
-      .get();
+      .returning();
     if (row)
-      logActivity({
-        leadId: id,
-        entityType: "meeting",
-        entityId: row.id,
-        action: "done",
-        details: { title: row.title },
-      });
+      await logActivity(
+        {
+          leadId: id,
+          entityType: "meeting",
+          entityId: row.id,
+          action: "done",
+          details: { title: row.title },
+        },
+        tx,
+      );
   });
 }
 export async function addTask(id: number, f: FormData) {
@@ -420,18 +455,20 @@ export async function addTask(id: number, f: FormData) {
   const data = z
     .object({ title: requiredText, assigneeId: nullableId, dueDate })
     .parse(values(f));
-  mutate(id, () => {
-    const row = db
+  await mutate(id, async (_lead, tx) => {
+    const [row] = await tx
       .insert(tasks)
       .values({ ...data, leadId: id })
-      .returning()
-      .get();
-    logActivity({
-      leadId: id,
-      entityType: "task",
-      entityId: row.id,
-      action: "created",
-      details: { title: row.title },
-    });
+      .returning();
+    await logActivity(
+      {
+        leadId: id,
+        entityType: "task",
+        entityId: row.id,
+        action: "created",
+        details: { title: row.title },
+      },
+      tx,
+    );
   });
 }
