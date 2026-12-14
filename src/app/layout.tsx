@@ -7,8 +7,14 @@ import { verifySession, SESSION_COOKIE } from "@/lib/auth/session";
 import { navCounts } from "@/lib/queries/ops";
 import "./globals.css";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin", "latin-ext"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+const geistSans = Geist({
+  variable: "--font-geist-sans",
+  subsets: ["latin", "latin-ext"],
+});
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
+});
 
 // Every page reads live DB data: render at request time across the whole app.
 export const dynamic = "force-dynamic";
@@ -20,11 +26,19 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const auth = getAuthConfig();
-  const signedIn = !auth || (await verifySession((await cookies()).get(SESSION_COOKIE)?.value, auth.secret));
+  const signedIn =
+    !auth ||
+    (await verifySession(
+      (await cookies()).get(SESSION_COOKIE)?.value,
+      auth.secret,
+    ));
   return (
-    <html lang="tr" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html
+      lang="tr"
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+    >
       <body className="min-h-full flex flex-col md:flex-row bg-background text-foreground">
-        {signedIn && <Sidebar counts={navCounts()} />}
+        {signedIn && <Sidebar counts={await navCounts()} />}
         <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">{children}</main>
       </body>
     </html>

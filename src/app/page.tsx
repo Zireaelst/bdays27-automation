@@ -1,5 +1,10 @@
 import Link from "next/link";
-import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import {
+  Badge,
+  Card,
+  EmptyState,
+  PageHeader,
+} from "@/components/ui/primitives";
 import { Budget } from "@/components/ops/budget";
 import { Panel, tableClass } from "@/components/ops/forms";
 import { displayTime } from "@/components/ops/metrics";
@@ -30,13 +35,25 @@ const actions: Record<string, string> = {
   contacted: "temas kuruldu",
   follow_up_snoozed: "takip ertelendi",
 };
-export default function DashboardPage() {
-  const d = dashboard();
+export default async function DashboardPage() {
+  const d = await dashboard();
   const tiles = [
-    ["Ulaşılan sponsor", d.sponsors + " / " + d.sponsorTarget, "/pipeline/sponsor"],
-    ["Onaylı konuşmacı", d.speakers + " / " + d.speakerTarget, "/pipeline/speaker"],
+    [
+      "Ulaşılan sponsor",
+      d.sponsors + " / " + d.sponsorTarget,
+      "/pipeline/sponsor",
+    ],
+    [
+      "Onaylı konuşmacı",
+      d.speakers + " / " + d.speakerTarget,
+      "/pipeline/speaker",
+    ],
     ["Dönüş oranı", "%" + d.reply.percent, "/leads"],
-    ["Açık teklif değeri", fmtMoney(d.book.pipeline, d.book.base), "/sponsorships"],
+    [
+      "Açık teklif değeri",
+      fmtMoney(d.book.pipeline, d.book.base),
+      "/sponsorships",
+    ],
     ["Geciken takip", d.overdueCount, "/followups"],
     ["Geciken görev", d.overdueTasks, "/tasks"],
     ["Bu haftaki toplantı", d.meetingCount, "/meetings"],
@@ -45,9 +62,10 @@ export default function DashboardPage() {
     <>
       <PageHeader
         title="Genel bakış"
-        subtitle={new Intl.DateTimeFormat("tr-TR", { dateStyle: "full", timeZone: "Europe/Istanbul" }).format(
-          new Date(),
-        )}
+        subtitle={new Intl.DateTimeFormat("tr-TR", {
+          dateStyle: "full",
+          timeZone: "Europe/Istanbul",
+        }).format(new Date())}
         actions={
           <Badge tone="blue">
             {d.eventDays === null
@@ -74,7 +92,9 @@ export default function DashboardPage() {
             <Link key={title} href={href}>
               <Card className="h-full hover:border-teal-600">
                 <p className="text-sm opacity-75">{title}</p>
-                <strong className="mt-1 block text-2xl tabular-nums">{value}</strong>
+                <strong className="mt-1 block text-2xl tabular-nums">
+                  {value}
+                </strong>
                 {title === "Dönüş oranı" && (
                   <span className="text-xs opacity-70">
                     {d.reply.replied} yanıt / {d.reply.contacted} aday
@@ -105,7 +125,9 @@ export default function DashboardPage() {
               ))}
             </ul>
             {!d.overdue.length && !d.dueToday.length && (
-              <EmptyState>Geciken takip veya bugün teslim edilecek görev yok.</EmptyState>
+              <EmptyState>
+                Geciken takip veya bugün teslim edilecek görev yok.
+              </EmptyState>
             )}
             <Link className="mt-3 inline-block text-sm underline" href="/today">
               Bugünün tüm işleri →
@@ -115,7 +137,10 @@ export default function DashboardPage() {
             <ul className="space-y-3">
               {d.upcoming.map(({ meeting: m, leadName }) => (
                 <li key={m.id}>
-                  <Link className="font-medium underline" href={"/meetings#meeting-" + m.id}>
+                  <Link
+                    className="font-medium underline"
+                    href={"/meetings#meeting-" + m.id}
+                  >
                     {m.title}
                   </Link>
                   <p className="text-xs opacity-70">
@@ -124,7 +149,9 @@ export default function DashboardPage() {
                 </li>
               ))}
             </ul>
-            {!d.upcoming.length && <EmptyState>Önümüzdeki 7 gün için toplantı yok.</EmptyState>}
+            {!d.upcoming.length && (
+              <EmptyState>Önümüzdeki 7 gün için toplantı yok.</EmptyState>
+            )}
           </Panel>
         </div>
         <Charts {...d} />
@@ -134,7 +161,13 @@ export default function DashboardPage() {
               <table className={tableClass}>
                 <thead>
                   <tr>
-                    {["Üye", "Açık aday", "Geciken takip", "Açık görev", "Geciken görev"].map((h) => (
+                    {[
+                      "Üye",
+                      "Açık aday",
+                      "Geciken takip",
+                      "Açık görev",
+                      "Geciken görev",
+                    ].map((h) => (
                       <th key={h}>{h}</th>
                     ))}
                   </tr>
@@ -159,11 +192,17 @@ export default function DashboardPage() {
         <Panel title="Son hareketler">
           <ol className="divide-y divide-black/10 dark:divide-white/10">
             {d.activity.map(({ entry: e, name }) => (
-              <li key={e.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2 text-sm">
+              <li
+                key={e.id}
+                className="flex flex-wrap items-baseline justify-between gap-2 py-2 text-sm"
+              >
                 <span>
-                  {entities[e.entityType] ?? e.entityType} {actions[e.action] ?? e.action}
-                  {typeof e.details?.title === "string" && " · " + e.details.title}
-                  {typeof e.details?.name === "string" && " · " + e.details.name}
+                  {entities[e.entityType] ?? e.entityType}{" "}
+                  {actions[e.action] ?? e.action}
+                  {typeof e.details?.title === "string" &&
+                    " · " + e.details.title}
+                  {typeof e.details?.name === "string" &&
+                    " · " + e.details.name}
                   {e.leadId && name && (
                     <>
                       {" "}
@@ -180,7 +219,9 @@ export default function DashboardPage() {
               </li>
             ))}
           </ol>
-          {!d.activity.length && <EmptyState>Henüz hareket kaydı yok.</EmptyState>}
+          {!d.activity.length && (
+            <EmptyState>Henüz hareket kaydı yok.</EmptyState>
+          )}
         </Panel>
       </div>
     </>

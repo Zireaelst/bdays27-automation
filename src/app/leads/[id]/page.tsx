@@ -33,11 +33,14 @@ export default async function Page({
 }) {
   const { id } = await params;
   if (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id))) notFound();
-  const detail = getLeadDetail(Number(id));
+  const detail = await getLeadDetail(Number(id));
   if (!detail) notFound();
   const { lead: l, members } = detail,
     kind = l.kind as LeadKind;
-  const matches=findDuplicates({id:l.id,name:l.name,contacts:detail.people},getDuplicateCandidates());
+  const matches = findDuplicates(
+    { id: l.id, name: l.name, contacts: detail.people },
+    await getDuplicateCandidates(),
+  );
   const owner = members.find((m) => m.id === l.ownerId)?.name ?? "Atanmamış";
   return (
     <>
@@ -51,7 +54,9 @@ export default async function Page({
         title={l.name}
         subtitle={[l.company, l.title].filter(Boolean).join(" · ")}
       />
-      <p className="mb-4 text-sm leading-relaxed"><strong>Durum özeti</strong> · {statusSummary(detail,new Date())}</p>
+      <p className="mb-4 text-sm leading-relaxed">
+        <strong>Durum özeti</strong> · {statusSummary(detail, new Date())}
+      </p>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Link href={"/pipeline/" + kind}>
           <Badge tone="violet">{LEAD_KIND_LABELS[kind]}</Badge>
@@ -108,7 +113,9 @@ export default async function Page({
         </div>
         <div className="min-w-0 space-y-4">
           <FollowUp detail={detail} />
-          <Panel title="Olası kopyalar"><DuplicateList matches={matches}/></Panel>
+          <Panel title="Olası kopyalar">
+            <DuplicateList matches={matches} />
+          </Panel>
           <Timeline detail={detail} />
         </div>
       </div>

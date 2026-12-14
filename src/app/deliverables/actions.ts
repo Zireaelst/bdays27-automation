@@ -21,24 +21,75 @@ function refresh(leadId: number) {
 }
 
 export type Result = { error: string | null };
-const fail = (e: unknown): Result => ({ error: e instanceof z.ZodError ? e.issues.map((i) => i.message).join(" ") : e instanceof Error ? e.message : "Hata" });
+const fail = (e: unknown): Result => ({
+  error:
+    e instanceof z.ZodError
+      ? e.issues.map((i) => i.message).join(" ")
+      : e instanceof Error
+        ? e.message
+        : "Hata",
+});
 
-const patchSchema = z.object({ status: z.enum(WORK_STATUSES).optional(), dueDate: dueDate.optional(), ownerId: ownerId.optional() });
+const patchSchema = z.object({
+  status: z.enum(WORK_STATUSES).optional(),
+  dueDate: dueDate.optional(),
+  ownerId: ownerId.optional(),
+});
 
-export async function updateDeliverable(rawId: number, rawPatch: { status?: string; dueDate?: string | null; ownerId?: number | string | null }): Promise<Result> {
+export async function updateDeliverable(
+  rawId: number,
+  rawPatch: {
+    status?: string;
+    dueDate?: string | null;
+    ownerId?: number | string | null;
+  },
+): Promise<Result> {
   await requireAuth();
   try {
     const itemId = id.parse(rawId);
-    const patch = patchSchema.parse({ ...rawPatch, dueDate: rawPatch.dueDate ?? (rawPatch.dueDate === null ? "" : undefined) });
-    const before = db.select().from(deliverables).where(eq(deliverables.id, itemId)).get();
+    const patch = patchSchema.parse({
+      ...rawPatch,
+      dueDate: rawPatch.dueDate ?? (rawPatch.dueDate === null ? "" : undefined),
+    });
+    const [before] = await db
+      .select()
+      .from(deliverables)
+      .where(eq(deliverables.id, itemId))
+      .limit(1);
     if (!before) return { error: "Kalem bulunamadı." };
-    if (patch.ownerId != null && !db.select().from(teamMembers).where(eq(teamMembers.id, patch.ownerId)).get()) return { error: "Sorumlu bulunamadı." };
-    const set = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
+    if (
+      patch.ownerId != null &&
+      !(
+        await db
+          .select()
+          .from(teamMembers)
+          .where(eq(teamMembers.id, patch.ownerId))
+          .limit(1)
+      )[0]
+    )
+      return { error: "Sorumlu bulunamadı." };
+    const set = Object.fromEntries(
+      Object.entries(patch).filter(([, v]) => v !== undefined),
+    );
     if (!Object.keys(set).length) return { error: null };
-    db.transaction(() => {
-      db.update(deliverables).set(set).where(eq(deliverables.id, itemId)).run();
-      const action = "status" in set ? "status_changed" : "dueDate" in set ? "due_changed" : "owner_changed";
-      logActivity({ leadId: before.leadId, entityType: "deliverable", entityId: itemId, action, details: { title: before.title, ...set } });
+    await db.transaction(async (tx) => {
+      await tx.update(deliverables).set(set).where(eq(deliverables.id, itemId));
+      const action =
+        "status" in set
+          ? "status_changed"
+          : "dueDate" in set
+            ? "due_changed"
+            : "owner_changed";
+      await logActivity(
+        {
+          leadId: before.leadId,
+          entityType: "deliverable",
+          entityId: itemId,
+          action,
+          details: { title: before.title, ...set },
+        },
+        tx,
+      );
     });
     refresh(before.leadId);
     return { error: null };
@@ -55,15 +106,32 @@ const addSchema = z.object({
   ownerId: ownerId.default(null),
 });
 
-export async function addDeliverableItem(form: FormData): Promise<string | null> {
+export async function addDeliverableItem(
+  form: FormData,
+): Promise<string | null> {
   await requireAuth();
-  const parsed = addSchema.safeParse(Object.fromEntries(form), { error: z.locales.tr().localeError });
-  if (!parsed.success) return parsed.error.issues.map((i) => i.message).join(" ");
+  const parsed = addSchema.safeParse(Object.fromEntries(form), {
+    error: z.locales.tr().localeError,
+  });
+  if (!parsed.success)
+    return parsed.error.issues.map((i) => i.message).join(" ");
   const d = parsed.data;
-  if (!db.select().from(leads).where(eq(leads.id, d.leadId)).get()) return "Kayıt bulunamadı.";
-  db.transaction(() => {
-    const row = db.insert(deliverables).values(d).returning().get();
-    logActivity({ leadId: d.leadId, entityType: "deliverable", entityId: row.id, action: "created", details: { title: row.title, direction: row.direction } });
+  if (
+    !(await db.select().from(leads).where(eq(leads.id, d.leadId)).limit(1))[0]
+  )
+    return "Kayıt bulunamadı.";
+  await db.transaction(async (tx) => {
+    const [row] = await tx.insert(deliverables).values(d).returning();
+    await logActivity(
+      {
+        leadId: d.leadId,
+        entityType: "deliverable",
+        entityId: row.id,
+        action: "created",
+        details: { title: row.title, direction: row.direction },
+      },
+      tx,
+    );
   });
   refresh(d.leadId);
   return null;
@@ -73,11 +141,24 @@ export async function deleteDeliverable(rawId: number): Promise<Result> {
   await requireAuth();
   try {
     const itemId = id.parse(rawId);
-    const row = db.select().from(deliverables).where(and(eq(deliverables.id, itemId))).get();
+    const [row] = await db
+      .select()
+      .from(deliverables)
+      .where(and(eq(deliverables.id, itemId)))
+      .limit(1);
     if (!row) return { error: null };
-    db.transaction(() => {
-      db.delete(deliverables).where(eq(deliverables.id, itemId)).run();
-      logActivity({ leadId: row.leadId, entityType: "deliverable", entityId: itemId, action: "deleted", details: { title: row.title } });
+    await db.transaction(async (tx) => {
+      await tx.delete(deliverables).where(eq(deliverables.id, itemId));
+      await logActivity(
+        {
+          leadId: row.leadId,
+          entityType: "deliverable",
+          entityId: itemId,
+          action: "deleted",
+          details: { title: row.title },
+        },
+        tx,
+      );
     });
     refresh(row.leadId);
     return { error: null };
@@ -87,15 +168,34 @@ export async function deleteDeliverable(rawId: number): Promise<Result> {
 }
 
 /** Manual "apply package checklist" for a sponsor lead. Returns how many items were created. */
-export async function applyPackageChecklist(leadId: number): Promise<{ error: string | null; created: number }> {
+export async function applyPackageChecklist(
+  leadId: number,
+): Promise<{ error: string | null; created: number }> {
   await requireAuth();
   const parsed = z.coerce.number().int().positive().safeParse(leadId);
   if (!parsed.success) return { error: "Geçersiz kayıt.", created: 0 };
-  const lead = db.select().from(leads).where(eq(leads.id, parsed.data)).get();
-  if (!lead || lead.kind !== "sponsor") return { error: "Paket checklist'i yalnızca sponsorlar için uygulanır.", created: 0 };
-  const created = db.transaction(() => {
-    const n = applyTierTemplates(lead.id);
-    if (n) logActivity({ leadId: lead.id, entityType: "deliverable", action: "deliverables_generated", details: { count: n, manual: true } });
+  const [lead] = await db
+    .select()
+    .from(leads)
+    .where(eq(leads.id, parsed.data))
+    .limit(1);
+  if (!lead || lead.kind !== "sponsor")
+    return {
+      error: "Paket checklist'i yalnızca sponsorlar için uygulanır.",
+      created: 0,
+    };
+  const created = await db.transaction(async (tx) => {
+    const n = await applyTierTemplates(lead.id, tx);
+    if (n)
+      await logActivity(
+        {
+          leadId: lead.id,
+          entityType: "deliverable",
+          action: "deliverables_generated",
+          details: { count: n, manual: true },
+        },
+        tx,
+      );
     return n;
   });
   revalidatePath("/deliverables");

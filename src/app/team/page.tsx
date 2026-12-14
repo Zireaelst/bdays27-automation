@@ -1,4 +1,10 @@
-import { Badge, Button, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  PageHeader,
+} from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ops/action-form";
 import { Disclosure, Field, fields, inputClass } from "@/components/ops/forms";
 import { allMembers } from "@/lib/queries/ops";
@@ -22,7 +28,9 @@ function MemberForm({ member }: { member?: TeamMember }) {
           <Field key={key} name={label}>
             <input
               className={inputClass}
-              type={key === "email" ? "email" : key === "phone" ? "tel" : "text"}
+              type={
+                key === "email" ? "email" : key === "phone" ? "tel" : "text"
+              }
               name={key}
               required={key === "name"}
               defaultValue={member?.[key] ?? ""}
@@ -31,17 +39,27 @@ function MemberForm({ member }: { member?: TeamMember }) {
         ))}
       </div>
       <label className="block text-sm">
-        <input type="checkbox" name="active" defaultChecked={member?.active ?? true} /> Aktif üye
+        <input
+          type="checkbox"
+          name="active"
+          defaultChecked={member?.active ?? true}
+        />{" "}
+        Aktif üye
       </label>
       <Button>Kaydet</Button>
     </ActionForm>
   );
 }
-export default function TeamPage() {
-  const members = allMembers();
+export default async function TeamPage() {
+  const members = await allMembers();
   return (
     <>
-      <PageHeader title="Ekip" subtitle={members.filter((member) => member.active).length + " aktif üye"} />
+      <PageHeader
+        title="Ekip"
+        subtitle={
+          members.filter((member) => member.active).length + " aktif üye"
+        }
+      />
       <div className="space-y-4">
         <Disclosure title="Üye ekle">
           <MemberForm />
@@ -51,11 +69,14 @@ export default function TeamPage() {
             <Card key={member.id} className="space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="font-semibold">{member.name}</h2>
-                <Badge tone={member.active ? "green" : "neutral"}>{member.active ? "Aktif" : "Pasif"}</Badge>
+                <Badge tone={member.active ? "green" : "neutral"}>
+                  {member.active ? "Aktif" : "Pasif"}
+                </Badge>
               </div>
               <p className="text-sm opacity-70">
-                {[member.role, member.email, member.telegram, member.phone].filter(Boolean).join(" · ") ||
-                  "İletişim bilgisi eklenmemiş."}
+                {[member.role, member.email, member.telegram, member.phone]
+                  .filter(Boolean)
+                  .join(" · ") || "İletişim bilgisi eklenmemiş."}
               </p>
               <Disclosure title="Üyeyi düzenle">
                 <MemberForm member={member} />
@@ -64,8 +85,8 @@ export default function TeamPage() {
                 <ActionForm action={removeMember}>
                   <input name="id" type="hidden" value={member.id} />
                   <label className="block text-sm">
-                    <input name="confirm" type="checkbox" required /> Atamalar kaldırılacak. Üyeyi silmeyi
-                    onaylıyorum.
+                    <input name="confirm" type="checkbox" required /> Atamalar
+                    kaldırılacak. Üyeyi silmeyi onaylıyorum.
                   </label>
                   <Button variant="danger">Sil</Button>
                 </ActionForm>

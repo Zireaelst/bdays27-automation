@@ -23,12 +23,12 @@ export default async function Page({
   searchParams: Promise<Params>;
 }) {
   const p = await searchParams,
-    all = getLeadRows(),
+    all = await getLeadRows(),
     rows = selectRows(all, p);
   const tags = [...new Set(all.flatMap((r) => r.lead.tags))].sort((a, b) =>
     a.localeCompare(b, "tr"),
   );
-  const members = listMembers();
+  const members = await listMembers();
   const filters = [
     ["kind", "Tür", LEAD_KIND_LABELS],
     ["stage", "Aşama", STAGE_LABELS],
@@ -93,7 +93,10 @@ export default async function Page({
         </form>
       </Card>
       <BulkSelection
-        rows={rows.map(({ lead }) => ({ id: lead.id, kind: lead.kind as LeadKind }))}
+        rows={rows.map(({ lead }) => ({
+          id: lead.id,
+          kind: lead.kind as LeadKind,
+        }))}
         members={members}
         tags={tags}
       >

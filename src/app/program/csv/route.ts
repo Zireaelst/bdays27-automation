@@ -26,7 +26,7 @@ export async function GET() {
         "Sponsor",
         "Açıklama",
       ],
-      agenda().map((s) => [
+      (await agenda()).map((s) => [
         s.title,
         SESSION_FORMAT_LABELS[s.format as SessionFormat],
         s.stage,

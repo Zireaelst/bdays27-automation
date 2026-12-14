@@ -6,13 +6,20 @@ import { allSettings } from "@/lib/queries/ops";
 import { DangerZone } from "@/components/deliverables/danger-zone";
 import { saveSettings } from "./actions";
 
-export default function SettingsPage() {
-  const values = allSettings();
+export default async function SettingsPage() {
+  const values = await allSettings();
   const integrations = [
-    ["Telegram", Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID)],
+    [
+      "Telegram",
+      Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID),
+    ],
     [
       "E-posta özeti",
-      Boolean(process.env.RESEND_API_KEY && process.env.DIGEST_EMAIL_FROM && process.env.DIGEST_EMAIL_TO),
+      Boolean(
+        process.env.RESEND_API_KEY &&
+        process.env.DIGEST_EMAIL_FROM &&
+        process.env.DIGEST_EMAIL_TO,
+      ),
     ],
     ["Panel şifresi", Boolean(process.env.APP_PASSWORD)],
   ] as const;
@@ -48,7 +55,9 @@ export default function SettingsPage() {
                     min={key === K.defaultFollowUpDays ? 1 : 0}
                     step={key === K.sponsorBudgetTarget ? "any" : "1"}
                     name={key}
-                    defaultValue={values[key] ?? (key === K.defaultFollowUpDays ? 5 : 0)}
+                    defaultValue={
+                      values[key] ?? (key === K.defaultFollowUpDays ? 5 : 0)
+                    }
                   />
                 </Field>
               ))}
@@ -74,8 +83,9 @@ export default function SettingsPage() {
               />
             </Field>
             <p className="text-xs opacity-70">
-              Her kur, ilgili para biriminin baz para birimindeki karşılığıdır. Baz para birimini
-              değiştirirken hedefi ve kurları birlikte güncelleyin.
+              Her kur, ilgili para biriminin baz para birimindeki karşılığıdır.
+              Baz para birimini değiştirirken hedefi ve kurları birlikte
+              güncelleyin.
             </p>
             <Button>Ayarları kaydet</Button>
           </ActionForm>
@@ -86,7 +96,9 @@ export default function SettingsPage() {
               <div className="flex justify-between py-2" key={label}>
                 <dt>{label}</dt>
                 <dd>
-                  <Badge tone={on ? "green" : "neutral"}>{on ? "Yapılandırıldı" : "Yapılandırılmadı"}</Badge>
+                  <Badge tone={on ? "green" : "neutral"}>
+                    {on ? "Yapılandırıldı" : "Yapılandırılmadı"}
+                  </Badge>
                 </dd>
               </div>
             ))}
