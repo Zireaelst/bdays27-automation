@@ -2,7 +2,7 @@
 import { requireAuth } from "@/lib/auth/require";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { db, type DB } from "@/lib/db";
+import type { DB } from "@/lib/db";
 import {
   leads,
   contacts,
