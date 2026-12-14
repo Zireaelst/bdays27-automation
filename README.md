@@ -53,12 +53,11 @@ Genel: şifreli giriş, Cmd/Ctrl+K arama, mobil menü, menüde geciken iş saya�
 
 ## Gerçek veriye geçiş
 
-1. `cp .env.example .env.local`. `APP_PASSWORD` ve `SESSION_SECRET` değerlerini girin.
-2. `npm run db:migrate && npm run build && npm start`
-3. **Ayarlar → Demo veriyi temizle**. Önce otomatik yedek alır; şablonlar ve paket şablonları istenirse korunur.
-4. **Ayarlar** sayfasında hedefleri, bütçeyi, kurları ve etkinlik tarihini girin. **Ekip** sayfasından ekip üyelerini ekleyin.
-5. **Import / Export** sayfasından Google Sheet CSV'sini yükleyin (aşağıda).
-6. Telegram botu için [`docs/NOTIFICATIONS.md`](docs/NOTIFICATIONS.md).
+1. Paneli Vercel + Supabase'e alın ([Yayına alma](#yayına-alma-vercel--supabase-ücretsiz)). Canlı veritabanı **boş** başlar, demo veri yoktur.
+2. Mesaj şablonlarını ve sponsor paket şablonlarını da istiyorsanız: `.env.local` içine `DATABASE_URL`'i yazıp bir kez `npm run db:seed -- --only-presets` çalıştırın.
+3. **Ayarlar** sayfasında hedefleri, bütçeyi, kurları ve etkinlik tarihini girin. **Ekip** sayfasından ekip üyelerini ekleyin.
+4. **Import / Export** sayfasından Google Sheet CSV'sini yükleyin (aşağıda).
+5. Telegram botu için [`docs/NOTIFICATIONS.md`](docs/NOTIFICATIONS.md).
 
 ## Telegram komutları
 
