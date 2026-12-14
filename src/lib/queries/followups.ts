@@ -1,10 +1,39 @@
 // Read models for /today, /followups and the notification digest.
 import { and, asc, eq, inArray, isNotNull, ne } from "drizzle-orm";
 import { db as defaultDb, type DB } from "@/lib/db";
-import { contacts, deliverables, leads, meetings, tasks, teamMembers, templates, touchpoints, type Contact, type Lead, type Touchpoint } from "@/lib/db/schema";
-import { CLOSED_STAGES, WON_STAGES, type Channel, type Stage } from "@/lib/domain/constants";
-import { daysSince, followUpUrgency, type FollowUpUrgency } from "@/lib/domain/followup";
-import { contactChannels, dueBucket, parseDue, primaryContact, suggestChannel, summarizeThread, type ThreadSummary } from "@/components/followups/logic";
+import {
+  contacts,
+  deliverables,
+  leads,
+  meetings,
+  tasks,
+  teamMembers,
+  templates,
+  touchpoints,
+  type Contact,
+  type Lead,
+  type Touchpoint,
+} from "@/lib/db/schema";
+import {
+  CLOSED_STAGES,
+  WON_STAGES,
+  type Channel,
+  type Stage,
+} from "@/lib/domain/constants";
+import {
+  daysSince,
+  followUpUrgency,
+  type FollowUpUrgency,
+} from "@/lib/domain/followup";
+import {
+  contactChannels,
+  dueBucket,
+  parseDue,
+  primaryContact,
+  suggestChannel,
+  summarizeThread,
+  type ThreadSummary,
+} from "@/components/followups/logic";
 
 const DAY = 24 * 60 * 60 * 1000;
 export const DEFAULT_NO_REPLY_DAYS = 7;
@@ -28,7 +57,8 @@ export interface FollowUpItem {
   suggestedChannel: Channel;
 }
 
-const memberNames = (db: DB) => new Map(db.select().from(teamMembers).all().map((m) => [m.id, m.name]));
+const memberNames = async (db: DB) =>
+  new Map((await db.select().from(teamMembers)).map((m) => [m.id, m.name]));
 
 function groupByLead<T extends { leadId: number }>(rows: T[]) {
   const map = new Map<number, T[]>();
@@ -39,13 +69,27 @@ function groupByLead<T extends { leadId: number }>(rows: T[]) {
 const PRIORITY_RANK: Record<string, number> = { high: 0, medium: 1, low: 2 };
 
 /** Every lead with a scheduled follow-up, most overdue first. */
-export function getFollowUpQueue(now = new Date(), db: DB = defaultDb): FollowUpItem[] {
-  const rows: Lead[] = db.select().from(leads).where(and(eq(leads.archived, false), isNotNull(leads.nextFollowUpAt))).all();
+export async function getFollowUpQueue(
+  now = new Date(),
+  db: DB = defaultDb,
+): Promise<FollowUpItem[]> {
+  const rows: Lead[] = await db
+    .select()
+    .from(leads)
+    .where(and(eq(leads.archived, false), isNotNull(leads.nextFollowUpAt)));
   if (!rows.length) return [];
   const ids = rows.map((l) => l.id);
-  const tps = groupByLead<Touchpoint>(db.select().from(touchpoints).where(inArray(touchpoints.leadId, ids)).all());
-  const people = groupByLead<Contact>(db.select().from(contacts).where(inArray(contacts.leadId, ids)).orderBy(asc(contacts.id)).all());
-  const members = memberNames(db);
+  const tps = groupByLead<Touchpoint>(
+    await db.select().from(touchpoints).where(inArray(touchpoints.leadId, ids)),
+  );
+  const people = groupByLead<Contact>(
+    await db
+      .select()
+      .from(contacts)
+      .where(inArray(contacts.leadId, ids))
+      .orderBy(asc(contacts.id)),
+  );
+  const members = await memberNames(db);
 
   return rows
     .map((l) => {
@@ -64,14 +108,22 @@ export function getFollowUpQueue(now = new Date(), db: DB = defaultDb): FollowUp
         ownerId: l.ownerId,
         ownerName: l.ownerId ? (members.get(l.ownerId) ?? null) : null,
         dueAt: l.nextFollowUpAt!,
-        urgency: followUpUrgency(l.nextFollowUpAt, now) as FollowUpItem["urgency"],
+        urgency: followUpUrgency(
+          l.nextFollowUpAt,
+          now,
+        ) as FollowUpItem["urgency"],
         thread,
         contact,
         channels,
         suggestedChannel: suggestChannel(thread, channels),
       };
     })
-    .sort((a, b) => a.dueAt.slice(0, 10).localeCompare(b.dueAt.slice(0, 10)) || (PRIORITY_RANK[a.priority] ?? 1) - (PRIORITY_RANK[b.priority] ?? 1) || a.dueAt.localeCompare(b.dueAt));
+    .sort(
+      (a, b) =>
+        a.dueAt.slice(0, 10).localeCompare(b.dueAt.slice(0, 10)) ||
+        (PRIORITY_RANK[a.priority] ?? 1) - (PRIORITY_RANK[b.priority] ?? 1) ||
+        a.dueAt.localeCompare(b.dueAt),
+    );
 }
 
 export function groupFollowUps(items: FollowUpItem[]) {
@@ -96,14 +148,23 @@ export interface NoReplyItem {
 }
 
 /** "Cevapsız kalanlar": outbound messages still pending after more than `olderThanDays` days. One row per lead (latest). */
-export function getUnanswered(olderThanDays = DEFAULT_NO_REPLY_DAYS, now = new Date(), db: DB = defaultDb): NoReplyItem[] {
-  const rows = db
+export async function getUnanswered(
+  olderThanDays = DEFAULT_NO_REPLY_DAYS,
+  now = new Date(),
+  db: DB = defaultDb,
+): Promise<NoReplyItem[]> {
+  const rows = await db
     .select({ tp: touchpoints, lead: leads })
     .from(touchpoints)
     .innerJoin(leads, eq(touchpoints.leadId, leads.id))
-    .where(and(eq(touchpoints.direction, "outbound"), eq(touchpoints.replyStatus, "pending"), eq(leads.archived, false)))
-    .all();
-  const members = memberNames(db);
+    .where(
+      and(
+        eq(touchpoints.direction, "outbound"),
+        eq(touchpoints.replyStatus, "pending"),
+        eq(leads.archived, false),
+      ),
+    );
+  const members = await memberNames(db);
   const latest = new Map<number, (typeof rows)[number]>();
   for (const r of rows) {
     const stage = r.lead.stage as Stage;
@@ -140,35 +201,51 @@ export interface TaskItem {
 }
 
 /** All unfinished tasks (with or without a due date), soonest first. */
-export function getOpenTasks(db: DB = defaultDb) {
-  const members = memberNames(db);
-  return db
-    .select({ task: tasks, leadName: leads.name })
-    .from(tasks)
-    .leftJoin(leads, eq(tasks.leadId, leads.id))
-    .where(ne(tasks.status, "done"))
-    .all()
-    .map(({ task, leadName }) => ({ ...task, leadName, assigneeName: task.assigneeId ? (members.get(task.assigneeId) ?? null) : null }))
+export async function getOpenTasks(db: DB = defaultDb) {
+  const members = await memberNames(db);
+  return (
+    await db
+      .select({ task: tasks, leadName: leads.name })
+      .from(tasks)
+      .leftJoin(leads, eq(tasks.leadId, leads.id))
+      .where(ne(tasks.status, "done"))
+  )
+    .map(({ task, leadName }) => ({
+      ...task,
+      leadName,
+      assigneeName: task.assigneeId
+        ? (members.get(task.assigneeId) ?? null)
+        : null,
+    }))
     .sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"));
 }
 
 /** Tasks overdue or due today. */
-export function getDueTasks(now = new Date(), db: DB = defaultDb): TaskItem[] {
-  return getOpenTasks(db).flatMap((t) => {
+export async function getDueTasks(
+  now = new Date(),
+  db: DB = defaultDb,
+): Promise<TaskItem[]> {
+  return (await getOpenTasks(db)).flatMap((t) => {
     const bucket = dueBucket(t.dueDate, now);
-    return t.dueDate && (bucket === "overdue" || bucket === "today") ? [{ ...t, dueDate: t.dueDate, overdue: bucket === "overdue" }] : [];
+    return t.dueDate && (bucket === "overdue" || bucket === "today")
+      ? [{ ...t, dueDate: t.dueDate, overdue: bucket === "overdue" }]
+      : [];
   });
 }
 
 export const UNASSIGNED = "Atanmamış";
 
-export function groupByAssignee<T extends { assigneeName: string | null }>(items: T[]): [string, T[]][] {
+export function groupByAssignee<T extends { assigneeName: string | null }>(
+  items: T[],
+): [string, T[]][] {
   const map = new Map<string, T[]>();
   for (const i of items) {
     const key = i.assigneeName ?? UNASSIGNED;
     map.set(key, [...(map.get(key) ?? []), i]);
   }
-  return [...map.entries()].sort(([a], [b]) => (a === UNASSIGNED ? 1 : b === UNASSIGNED ? -1 : a.localeCompare(b, "tr")));
+  return [...map.entries()].sort(([a], [b]) =>
+    a === UNASSIGNED ? 1 : b === UNASSIGNED ? -1 : a.localeCompare(b, "tr"),
+  );
 }
 
 export interface DeliverableItem {
@@ -183,19 +260,35 @@ export interface DeliverableItem {
 }
 
 /** Unfinished deliverables whose due date has passed (optionally also those due today). */
-export function getOverdueDeliverables(now = new Date(), db: DB = defaultDb, { includeToday = false } = {}): DeliverableItem[] {
-  const members = memberNames(db);
-  return db
-    .select({ d: deliverables, leadName: leads.name })
-    .from(deliverables)
-    .innerJoin(leads, eq(deliverables.leadId, leads.id))
-    .where(and(ne(deliverables.status, "done"), isNotNull(deliverables.dueDate), eq(leads.archived, false)))
-    .all()
+export async function getOverdueDeliverables(
+  now = new Date(),
+  db: DB = defaultDb,
+  { includeToday = false } = {},
+): Promise<DeliverableItem[]> {
+  const members = await memberNames(db);
+  return (
+    await db
+      .select({ d: deliverables, leadName: leads.name })
+      .from(deliverables)
+      .innerJoin(leads, eq(deliverables.leadId, leads.id))
+      .where(
+        and(
+          ne(deliverables.status, "done"),
+          isNotNull(deliverables.dueDate),
+          eq(leads.archived, false),
+        ),
+      )
+  )
     .filter(({ d }) => {
       const bucket = dueBucket(d.dueDate, now);
       return bucket === "overdue" || (includeToday && bucket === "today");
     })
-    .map(({ d, leadName }) => ({ ...d, dueDate: d.dueDate!, leadName, ownerName: d.ownerId ? (members.get(d.ownerId) ?? null) : null }))
+    .map(({ d, leadName }) => ({
+      ...d,
+      dueDate: d.dueDate!,
+      leadName,
+      ownerName: d.ownerId ? (members.get(d.ownerId) ?? null) : null,
+    }))
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 }
 
@@ -213,36 +306,56 @@ export interface MeetingItem {
 }
 
 /** Planned meetings today and tomorrow (local time). */
-export function getUpcomingMeetings(now = new Date(), db: DB = defaultDb): MeetingItem[] {
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+export async function getUpcomingMeetings(
+  now = new Date(),
+  db: DB = defaultDb,
+): Promise<MeetingItem[]> {
+  const start = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+  ).getTime();
   const tomorrow = start + DAY;
   const end = start + 2 * DAY;
-  return db
-    .select({ m: meetings, leadName: leads.name })
-    .from(meetings)
-    .innerJoin(leads, eq(meetings.leadId, leads.id))
-    .where(eq(meetings.status, "planned"))
-    .all()
+  return (
+    await db
+      .select({ m: meetings, leadName: leads.name })
+      .from(meetings)
+      .innerJoin(leads, eq(meetings.leadId, leads.id))
+      .where(eq(meetings.status, "planned"))
+  )
     .flatMap(({ m, leadName }) => {
       const at = parseDue(m.scheduledAt).getTime();
-      return at >= start && at < end ? [{ ...m, leadName, day: at < tomorrow ? ("today" as const) : ("tomorrow" as const) }] : [];
+      return at >= start && at < end
+        ? [
+            {
+              ...m,
+              leadName,
+              day: at < tomorrow ? ("today" as const) : ("tomorrow" as const),
+            },
+          ]
+        : [];
     })
     .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
 }
 
-export function getAgenda(now = new Date(), db: DB = defaultDb) {
+export async function getAgenda(now = new Date(), db: DB = defaultDb) {
   return {
-    followUps: groupFollowUps(getFollowUpQueue(now, db)),
-    meetings: getUpcomingMeetings(now, db),
-    tasks: getDueTasks(now, db),
-    deliverables: getOverdueDeliverables(now, db),
+    followUps: groupFollowUps(await getFollowUpQueue(now, db)),
+    meetings: await getUpcomingMeetings(now, db),
+    tasks: await getDueTasks(now, db),
+    deliverables: await getOverdueDeliverables(now, db),
   };
 }
 
-export function getTemplates(db: DB = defaultDb) {
-  return db.select().from(templates).orderBy(asc(templates.name)).all();
+export async function getTemplates(db: DB = defaultDb) {
+  return await db.select().from(templates).orderBy(asc(templates.name));
 }
 
-export function getMembers(db: DB = defaultDb) {
-  return db.select().from(teamMembers).where(eq(teamMembers.active, true)).orderBy(asc(teamMembers.id)).all();
+export async function getMembers(db: DB = defaultDb) {
+  return await db
+    .select()
+    .from(teamMembers)
+    .where(eq(teamMembers.active, true))
+    .orderBy(asc(teamMembers.id));
 }

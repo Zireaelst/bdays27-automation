@@ -12,9 +12,9 @@ import {
   type Speaker,
 } from "@/components/program/schedule";
 
-export function agenda(): AgendaSession[] {
+export async function agenda(): Promise<AgendaSession[]> {
   const people = new Map<number, Speaker[]>();
-  for (const { sessionId, ...person } of db
+  for (const { sessionId, ...person } of await db
     .select({
       sessionId: sessionSpeakers.sessionId,
       role: sessionSpeakers.role,
@@ -24,27 +24,26 @@ export function agenda(): AgendaSession[] {
     })
     .from(sessionSpeakers)
     .innerJoin(leads, eq(leads.id, sessionSpeakers.leadId))
-    .orderBy(asc(leads.name))
-    .all()) {
+    .orderBy(asc(leads.name))) {
     const group = people.get(sessionId) ?? [];
     group.push(person);
     people.set(sessionId, group);
   }
-  return db
-    .select({ session: sessions, sponsor: leads.name })
-    .from(sessions)
-    .leftJoin(leads, eq(leads.id, sessions.sponsorLeadId))
-    .orderBy(asc(sessions.startsAt), asc(sessions.title))
-    .all()
-    .map(({ session, sponsor }) => ({
-      ...session,
-      sponsor,
-      speakers: people.get(session.id) ?? [],
-    }));
+  return (
+    await db
+      .select({ session: sessions, sponsor: leads.name })
+      .from(sessions)
+      .leftJoin(leads, eq(leads.id, sessions.sponsorLeadId))
+      .orderBy(asc(sessions.startsAt), asc(sessions.title))
+  ).map(({ session, sponsor }) => ({
+    ...session,
+    sponsor,
+    speakers: people.get(session.id) ?? [],
+  }));
 }
 
-export function programChoices() {
-  return db
+export async function programChoices() {
+  return await db
     .select({
       id: leads.id,
       name: leads.name,
@@ -53,25 +52,25 @@ export function programChoices() {
     })
     .from(leads)
     .where(inArray(leads.kind, ["speaker", "sponsor"]))
-    .orderBy(asc(leads.name))
-    .all();
+    .orderBy(asc(leads.name));
 }
-export type ProgramChoice = ReturnType<typeof programChoices>[number];
+export type ProgramChoice = Awaited<ReturnType<typeof programChoices>>[number];
 
-export function logisticsOverview() {
-  const program = agenda();
-  return db
-    .select({
-      id: leads.id,
-      name: leads.name,
-      stage: leads.stage,
-      logistics: speakerLogistics,
-    })
-    .from(leads)
-    .leftJoin(speakerLogistics, eq(leads.id, speakerLogistics.leadId))
-    .where(eq(leads.kind, "speaker"))
-    .orderBy(asc(leads.name))
-    .all()
+export async function logisticsOverview() {
+  const program = await agenda();
+  return (
+    await db
+      .select({
+        id: leads.id,
+        name: leads.name,
+        stage: leads.stage,
+        logistics: speakerLogistics,
+      })
+      .from(leads)
+      .leftJoin(speakerLogistics, eq(leads.id, speakerLogistics.leadId))
+      .where(eq(leads.kind, "speaker"))
+      .orderBy(asc(leads.name))
+  )
     .filter((p) => p.logistics || confirmedStages.includes(p.stage))
     .map((person) => ({
       ...person,
@@ -81,18 +80,17 @@ export function logisticsOverview() {
     }));
 }
 
-export function speakerDetail(id: number) {
-  const logistics = db
+export async function speakerDetail(id: number) {
+  const [logistics] = await db
     .select()
     .from(speakerLogistics)
     .where(eq(speakerLogistics.leadId, id))
-    .get();
-  const program = db
+    .limit(1);
+  const program = await db
     .select({ session: sessions, role: sessionSpeakers.role })
     .from(sessionSpeakers)
     .innerJoin(sessions, eq(sessions.id, sessionSpeakers.sessionId))
     .where(eq(sessionSpeakers.leadId, id))
-    .orderBy(asc(sessions.startsAt), asc(sessions.title))
-    .all();
+    .orderBy(asc(sessions.startsAt), asc(sessions.title));
   return { logistics, program };
 }
