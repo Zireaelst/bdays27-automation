@@ -10,16 +10,29 @@ import {
   type Channel,
   type Stage,
 } from "@/lib/domain/constants";
-import { allMeetings, allMembers, allSettings, allTasks, sponsorBook } from "./ops";
-import { dayKey, isOverdue, replyRate, shiftDay, weekStart, workload } from "@/components/ops/metrics";
+import {
+  allMeetings,
+  allMembers,
+  allSettings,
+  allTasks,
+  sponsorBook,
+} from "./ops";
+import {
+  dayKey,
+  isOverdue,
+  replyRate,
+  shiftDay,
+  weekStart,
+  workload,
+} from "@/components/ops/metrics";
 
-export function dashboard(now = new Date()) {
-  const config = allSettings(),
-    book = sponsorBook(config);
+export async function dashboard(now = new Date()) {
+  const config = await allSettings(),
+    book = await sponsorBook(config);
   const today = dayKey(now),
     monday = weekStart(today),
     firstWeek = shiftDay(monday, -49);
-  const roster = db
+  const roster = await db
     .select({
       id: leads.id,
       name: leads.name,
@@ -31,37 +44,46 @@ export function dashboard(now = new Date()) {
       nextFollowUpAt: leads.nextFollowUpAt,
     })
     .from(leads)
-    .where(eq(leads.archived, false))
-    .all();
+    .where(eq(leads.archived, false));
   const overdue = roster
     .filter((r) => isOverdue(r.nextFollowUpAt, today))
     .sort((a, b) => a.nextFollowUpAt!.localeCompare(b.nextFollowUpAt!));
-  const tasks = allTasks(),
+  const tasks = await allTasks(),
     open = tasks.filter((t) => t.status !== "done");
-  const meetings = allMeetings(),
+  const meetings = await allMeetings(),
     until = new Date(now.getTime() + 7 * 86400000).toISOString();
   const weeks = Array.from({ length: 8 }, (_, i) => ({
     start: shiftDay(firstWeek, i * 7),
-    counts: Object.fromEntries(CHANNELS.map((c) => [c, 0])) as Record<Channel, number>,
+    counts: Object.fromEntries(CHANNELS.map((c) => [c, 0])) as Record<
+      Channel,
+      number
+    >,
     total: 0,
   }));
   const mix = { ...weeks[0].counts };
-  const points = db
-    .select({ channel: touchpoints.channel, occurredAt: touchpoints.occurredAt })
+  const points = await db
+    .select({
+      channel: touchpoints.channel,
+      occurredAt: touchpoints.occurredAt,
+    })
     .from(touchpoints)
     .innerJoin(leads, eq(leads.id, touchpoints.leadId))
     .where(
       and(
         eq(leads.archived, false),
-        gte(touchpoints.occurredAt, new Date(firstWeek + "T00:00:00+03:00").toISOString()),
+        gte(
+          touchpoints.occurredAt,
+          new Date(firstWeek + "T00:00:00+03:00").toISOString(),
+        ),
         lte(touchpoints.occurredAt, now.toISOString()),
       ),
-    )
-    .all();
+    );
   const byWeek = new Map(weeks.map((w) => [w.start, w]));
   for (const point of points) {
     const w = byWeek.get(weekStart(dayKey(point.occurredAt)));
-    const channel = CHANNELS.includes(point.channel as Channel) ? (point.channel as Channel) : "other";
+    const channel = CHANNELS.includes(point.channel as Channel)
+      ? (point.channel as Channel)
+      : "other";
     if (w) {
       w.counts[channel]++;
       w.total++;
@@ -75,20 +97,29 @@ export function dashboard(now = new Date()) {
     mix,
     overdueCount: overdue.length,
     overdue: overdue.slice(0, 5),
-    dueToday: open.filter((t) => t.dueDate && dayKey(t.dueDate) === today).slice(0, 5),
+    dueToday: open
+      .filter((t) => t.dueDate && dayKey(t.dueDate) === today)
+      .slice(0, 5),
     overdueTasks: open.filter((t) => isOverdue(t.dueDate, today)).length,
-    workload: workload(allMembers(), roster, tasks, today),
+    workload: workload(await allMembers(), roster, tasks, today),
     eventDays: config[K.eventDate]
-      ? Math.round((Date.parse(config[K.eventDate]) - Date.parse(today)) / 86400000)
+      ? Math.round(
+          (Date.parse(config[K.eventDate]) - Date.parse(today)) / 86400000,
+        )
       : null,
-    sponsors: roster.filter((r) => r.kind === "sponsor" && r.lastContactAt).length,
+    sponsors: roster.filter((r) => r.kind === "sponsor" && r.lastContactAt)
+      .length,
     sponsorTarget: Number(config[K.sponsorTarget] ?? 0),
-    speakers: roster.filter((r) => r.kind === "speaker" && WON_STAGES.includes(r.stage as Stage)).length,
+    speakers: roster.filter(
+      (r) => r.kind === "speaker" && WON_STAGES.includes(r.stage as Stage),
+    ).length,
     speakerTarget: Number(config[K.speakerTarget] ?? 0),
     reply: replyRate(roster),
     upcoming: meetings.filter(
       ({ meeting: m }) =>
-        m.status === "planned" && m.scheduledAt >= now.toISOString() && m.scheduledAt < until,
+        m.status === "planned" &&
+        m.scheduledAt >= now.toISOString() &&
+        m.scheduledAt < until,
     ),
     meetingCount: meetings.filter(
       ({ meeting: m }) =>
@@ -100,15 +131,15 @@ export function dashboard(now = new Date()) {
       kind,
       stages: stagesFor(kind).map((stage) => ({
         stage,
-        count: roster.filter((r) => r.kind === kind && r.stage === stage).length,
+        count: roster.filter((r) => r.kind === kind && r.stage === stage)
+          .length,
       })),
     })),
-    activity: db
+    activity: await db
       .select({ entry: activityLog, name: leads.name })
       .from(activityLog)
       .leftJoin(leads, eq(leads.id, activityLog.leadId))
       .orderBy(desc(activityLog.createdAt), desc(activityLog.id))
-      .limit(15)
-      .all(),
+      .limit(15),
   };
 }
