@@ -4,7 +4,7 @@ Blockchain Days 2027 için sponsor / konuşmacı / partner / medya outreach taki
 **Tek kullanıcılı** (owner): ekip üyeleri login olmaz, sadece görev atanan "assignee" kayıtlarıdır.
 
 ## Stack
-- Next.js (App Router, TypeScript) + SQLite (Drizzle veya Prisma) — lokal, dış hesap gerektirmez
+- Next.js (App Router, TypeScript) + Postgres + Drizzle — lokalde gömülü PGlite (hesap gerektirmez), canlıda Supabase + Vercel
 - Tek şifreli login (env: `APP_PASSWORD`)
 - Sonra: Vercel + Supabase/Postgres'e taşınabilir olacak şekilde ORM katmanı
 

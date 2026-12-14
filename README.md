@@ -4,7 +4,7 @@ Blockchain Days 2027 için sponsor, konuşmacı, partner ve medya outreach takip
 
 **Tek kullanıcılıdır.** Ekip üyeleri giriş yapmaz, sadece görev atanan kişiler olarak kayıtlıdır. Kapsam: [`SCOPE.md`](SCOPE.md) · geliştirme kuralları: [`docs/CONTRACT.md`](docs/CONTRACT.md) · bildirim kurulumu: [`docs/NOTIFICATIONS.md`](docs/NOTIFICATIONS.md).
 
-Teknoloji: Next.js 16 (App Router) · React 19 · Tailwind 4 · SQLite + Drizzle · Vitest.
+Teknoloji: Next.js 16 (App Router) · React 19 · Tailwind 4 · Postgres (Supabase) + Drizzle · Vercel · Vitest.
 
 > Ekran görüntülerindeki şirket ve kişiler `npm run db:reset` ile yüklenen **kurgusal demo verisidir**.
 
@@ -90,6 +90,8 @@ npm run dev        # http://localhost:3000
 
 Boş (demo verisiz) başlamak için `npm run db:reset` yerine `npm run db:migrate` çalıştırın.
 
+`DATABASE_URL` boşsa lokal geliştirme hiçbir hesap istemez: gömülü bir Postgres (PGlite) `data/pglite` klasörünü kullanır. `DATABASE_URL` ayarlıysa tüm komutlar o veritabanına bağlanır (dikkat: `db:seed` ve `db:reset` verileri siler).
+
 ## Ortam değişkenleri
 
 `cp .env.example .env.local` ile başlayın. Hepsi opsiyoneldir; eksik olan özellik kapalı kalır.
@@ -106,9 +108,8 @@ Boş (demo verisiz) başlamak için `npm run db:reset` yerine `npm run db:migrat
 | `DIGEST_EMAIL_FROM` | Özetin gönderen adresi | E-posta özeti kapalı |
 | `CRON_SECRET` | `/api/cron/*` uçlarını korur | Cron uçları kapalı |
 | `APP_URL` | Bildirimlerdeki linklerin kök adresi | Link eklenmez |
-| `DATABASE_PATH` | SQLite dosya yolu | `data/app.db` |
-
-`db:*` komutları `.env.local` dosyasını okumaz; farklı bir veritabanı için değişkeni komutun önüne yazın: `DATABASE_PATH=/yol/app.db npm run db:migrate`.
+| `DATABASE_URL` | Supabase Postgres bağlantısı ("Transaction pooler", port 6543) | Lokal PGlite (`data/pglite`) |
+| `DATABASE_URL_DIRECT` | Migration için ayrı bağlantı (opsiyonel, "Session pooler") | `DATABASE_URL` kullanılır |
 
 ## Komutlar
 
@@ -119,7 +120,8 @@ Boş (demo verisiz) başlamak için `npm run db:reset` yerine `npm run db:migrat
 | `npm run db:migrate` | Migration'ları uygular (veri korunur) |
 | `npm run db:seed` | Tüm tabloları boşaltıp demo veri yükler |
 | `npm run db:reset` | Veritabanını silip migrate + seed yapar |
-| `npm run db:backup` | Veritabanını `data/backups/` altına yedekler (son 14 yedek kalır) |
+| `npm run db:backup` | Tüm tabloları `data/backups/` altına JSON olarak yedekler (son 14 yedek kalır) |
+| `npm run db:restore -- <dosya>` | JSON yedeği **boş** bir veritabanına geri yükler |
 | `npm run smoke` | Geçici bir veritabanında uçtan uca temel akış testi |
 | `npm run db:generate` | Şema değişikliğinden migration üretir |
 | `npm test` | Testler (Vitest) |
@@ -128,7 +130,7 @@ Boş (demo verisiz) başlamak için `npm run db:reset` yerine `npm run db:migrat
 
 ## Giriş
 
-`APP_PASSWORD` ayarlıysa tüm sayfalar `/login` arkasındadır; oturum 30 gün sürer. Şifreyi değiştirmek açık oturumları kapatır. `/api/telegram/webhook` ve `/api/cron/*` oturum istemez, kendi gizli değerleriyle korunur.
+`APP_PASSWORD` ayarlıysa tüm sayfalar `/login` arkasındadır; oturum 30 gün sürer. Aynı yerden 15 dakikada 5 hatalı şifre o adresi 15 dakika kilitler; her yerden toplam saatte 100 hatalı deneme girişi 1 saat kapatır. Vercel'de `APP_PASSWORD` yoksa panel hiç açılmaz. Sayfalar arama motorlarına kapalıdır (`X-Robots-Tag: noindex`). Şifreyi değiştirmek açık oturumları kapatır. `/api/telegram/webhook` ve `/api/cron/*` oturum istemez, kendi gizli değerleriyle korunur.
 
 ## Google Sheet'ten veri aktarma
 
@@ -149,33 +151,27 @@ Aynı sayfadan kayıtları, temasları, görevleri, meet'leri ve sponsorlukları
 ## Yedekleme
 
 ```bash
-npm run db:backup   # → data/backups/app-YYYYMMDD-HHMM.db
+npm run db:backup                 # → data/backups/backup-YYYYMMDD-HHMM.json
+npm run db:restore -- data/backups/backup-YYYYMMDD-HHMM.json
 ```
 
-SQLite'ın online backup API'sini kullanır; uygulama çalışırken güvenle alınabilir. En yeni 14 yedek tutulur, eskiler silinir. Yedekler veritabanının yanındaki `backups/` klasörüne yazılır (`DATABASE_PATH` ayarlıysa onun yanına). Aynı diskte durdukları için ara sıra başka bir yere de kopyalayın.
+Yedek, `DATABASE_URL` hangi veritabanını gösteriyorsa onun tüm tablolarını tek bir JSON dosyasına yazar; en yeni 14 yedek tutulur. Supabase'in ücretsiz planı indirilebilir yedek vermez, bu yüzden canlı veritabanının yedeğini ara sıra kendi bilgisayarınızdan alın: `.env.local` içine `DATABASE_URL`'i yazıp `npm run db:backup`. Geri yükleme yalnızca boş bir veritabanına yapılır (önce `npm run db:migrate`).
 
-Geri yükleme: uygulamayı durdurun, sonra
+## Yayına alma (Vercel + Supabase, ücretsiz)
 
-```bash
-rm -f data/app.db-wal data/app.db-shm
-cp data/backups/app-YYYYMMDD-HHMM.db data/app.db
-```
+1. **Supabase:** [supabase.com](https://supabase.com) → *New project*. Bölge: **Central EU (Frankfurt)**. Güçlü bir veritabanı şifresi belirleyin.
+2. Proje sayfasında **Connect** → *Connection string* → **Transaction pooler** adresini kopyalayın, `[YOUR-PASSWORD]` yerine şifreyi yazın. Bu sizin `DATABASE_URL` değeriniz.
+3. **Vercel:** [vercel.com](https://vercel.com) → *Add New → Project* → bu GitHub reposunu seçin. *Environment Variables* bölümüne en az şunları girin:
+   - `DATABASE_URL` (2. adım)
+   - `APP_PASSWORD`: en az 20 karakterlik rastgele bir şifre
+   - `SESSION_SECRET` ve `CRON_SECRET`: her biri için `openssl rand -hex 32`
+   - `APP_URL`: Vercel'in verdiği adres, ör. `https://bdays27-xxx.vercel.app`
+   - Telegram ve e-posta değişkenleri (opsiyonel, yukarıdaki tablo)
+4. **Deploy.** Derleme sırasında migration'lar otomatik uygulanır (`vercel-build`), tablolar boş başlar.
+5. Telegram kullanıyorsanız kendi bilgisayarınızda `.env.local` içine aynı değerleri yazıp `npm run telegram:setup` çalıştırın (webhook'u `APP_URL`'e bağlar).
 
-## Yayına alma
-
-Veriler tek bir SQLite dosyasında durur, bu yüzden **kalıcı diski olan** bir ortam gerekir.
-
-**Şimdilik önerilen:** kendi bilgisayarınız, bir VPS veya volume bağlı Fly.io.
-
-```bash
-npm ci
-npm run db:migrate
-npm run build
-APP_PASSWORD=... SESSION_SECRET=... npm start
-```
-
-- Fly.io: bir volume oluşturup (ör. `/data`) `DATABASE_PATH=/data/app.db` ayarlayın ve **tek makine** çalıştırın.
-- İnternete açıyorsanız HTTPS kullanın, `APP_PASSWORD` ve `SESSION_SECRET` ayarlayın.
-- Yedek: `npm run db:backup` (aşağıya bakın).
-
-**Vercel şu an uygun değil:** dosya sistemi kalıcı olmadığı için SQLite verisi kaybolur. Vercel + Postgres (ör. Supabase) taşıması V2 planındadır.
+Notlar:
+- Günlük özet her sabah 08:30 (İstanbul) Vercel Cron ile gider (`vercel.json`). Bu istek veritabanına da dokunduğu için Supabase'in "7 gün kullanılmayan projeyi duraklat" kuralı devreye girmez.
+- Supabase'in REST API'si bu uygulamada kullanılmıyor; tüm tablolarda RLS açık ve politika yok, yani o API üzerinden veriye erişilemez.
+- Vercel'in ücretsiz (Hobby) planı resmi olarak ticari olmayan kullanım içindir.
+- Vercel dışında çalıştırmak da mümkün: `DATABASE_URL` ayarlayıp `npm run db:migrate && npm run build && npm start`.

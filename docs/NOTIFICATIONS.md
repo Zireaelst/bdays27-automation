@@ -133,7 +133,7 @@ npm run telegram:setup    # getMe yazdırır, APP_URL/api/telegram/webhook adres
 
 ## 6. Alternatif: Vercel Cron
 
-Deploy sonrası proje köküne `vercel.json`:
+Projedeki `vercel.json` günlük özeti zaten tanımlar:
 
 ```json
 { "crons": [{ "path": "/api/cron/digest", "schedule": "30 5 * * *" }] }
@@ -141,7 +141,6 @@ Deploy sonrası proje köküne `vercel.json`:
 
 - Saat UTC'dir: `05:30 UTC` = İstanbul 08:30. "Bugün" hesabı da sunucu saatine (UTC) göre yapılır.
 - Ortam değişkenlerine `CRON_SECRET` ekleyin; Vercel `Authorization: Bearer $CRON_SECRET` başlığını kendisi gönderir.
-- Vercel'de yerel SQLite dosyası kalıcı değildir: bu yol, veritabanı barındırılan bir servise (Postgres vb.) taşındıktan sonra kullanılmalıdır.
 
 Başka bir zamanlayıcıdan tetiklemek için:
 

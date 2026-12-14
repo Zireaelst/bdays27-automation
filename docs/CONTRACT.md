@@ -5,8 +5,8 @@ Product scope: `SCOPE.md`. This file = how to build it without stepping on other
 ## Stack facts
 - Next.js 16 App Router, React 19, Tailwind v4, TypeScript strict. **This Next version differs from your training data** — check `node_modules/next/dist/docs/` before using an API you are unsure of (e.g. middleware is now `proxy.ts`; `params`/`searchParams` are Promises).
 - `cacheComponents` is OFF and the root layout sets `dynamic = "force-dynamic"`: pages render per request; no caching work needed.
-- DB: SQLite via Drizzle (`better-sqlite3`, synchronous). `import { db } from "@/lib/db"`, tables from `@/lib/db/schema`.
-- Setup in a fresh worktree: `npm install && npm run db:reset` (migrate + seed demo data into `data/app.db`, gitignored).
+- DB: Postgres via Drizzle (async; Supabase in prod, PGlite locally/tests — see docs/PG_MIGRATION.md). `import { db } from "@/lib/db"`, tables from `@/lib/db/schema`.
+- Setup in a fresh worktree: `npm install && npm run db:reset` (migrate + seed demo data into `data/pglite`, gitignored).
 - Checks: `npm run typecheck`, `npm run lint`, `npm test` (vitest), `npm run build`.
 - UI language: Turkish labels (use `*_LABELS` from `@/lib/domain/constants`). Code/identifiers English.
 
@@ -36,7 +36,7 @@ Linking across areas is fine: `/leads/[id]` is the canonical lead page; link to 
 - Follow-up due = `leads.nextFollowUpAt` (see `computeNextFollowUpAt`); urgency via `followUpUrgency()`.
 - Money: `sponsorships` amounts + currency; convert with settings `fx_rates` (multiplier to `base_currency`).
 - Templates: `{{name}} {{company}} {{owner}} {{event}} {{topic}} {{days_since}}` → `fillTemplate()` in `@/lib/format`.
-- Env (all optional): `APP_PASSWORD`, `SESSION_SECRET`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET`, `RESEND_API_KEY`, `DIGEST_EMAIL_TO`, `DIGEST_EMAIL_FROM`, `CRON_SECRET`, `APP_URL`, `DATABASE_PATH`. Missing → feature silently disabled (show a hint in UI).
+- Env (all optional): `APP_PASSWORD`, `SESSION_SECRET`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET`, `RESEND_API_KEY`, `DIGEST_EMAIL_TO`, `DIGEST_EMAIL_FROM`, `CRON_SECRET`, `APP_URL`, `DATABASE_URL`. Missing → feature silently disabled (show a hint in UI).
 
 ## Final report (worker_done)
 What was built (routes/features), checks output summary, commits list, known gaps, schema requests, new deps.
