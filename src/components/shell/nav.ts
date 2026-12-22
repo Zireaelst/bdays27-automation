@@ -3,6 +3,7 @@ export const NAV = [
   { href: "/", label: "Dashboard", group: "Genel" },
   { href: "/today", label: "Bugün", group: "Genel" },
   { href: "/followups", label: "Follow-up'lar", group: "Genel" },
+  { href: "/pipeline", label: "Pipeline", group: "Pipeline" },
   { href: "/pipeline/sponsor", label: "Sponsorlar", group: "Pipeline" },
   { href: "/pipeline/speaker", label: "Konuşmacılar", group: "Pipeline" },
   { href: "/pipeline/partner", label: "Topluluk partnerleri", group: "Pipeline" },

@@ -20,7 +20,7 @@ function Navigation({ pathname, counts, close }: { pathname: string; counts: Cou
           <section key={group}>
             <h2 className="mb-1 px-2 text-[11px] uppercase tracking-wide opacity-60">{group}</h2>
             {NAV.filter((n) => n.group === group).map((n) => {
-              const active = pathname === n.href || (n.href !== "/" && pathname.startsWith(n.href + "/"));
+              const active = pathname === n.href || (n.href !== "/" && n.href !== "/pipeline" && pathname.startsWith(n.href + "/"));
               const badge =
                 n.href === "/tasks"
                   ? counts.overdueTasks

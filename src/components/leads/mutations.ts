@@ -62,6 +62,7 @@ export function invalidate(id: number, kind: string) {
   for (const path of [
     "/leads",
     "/leads/" + id,
+    "/pipeline",
     "/pipeline/" + kind,
     "/",
     "/followups",

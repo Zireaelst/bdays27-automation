@@ -29,7 +29,8 @@ export default async function MeetingsPage({
 }: {
   searchParams: Promise<Params>;
 }) {
-  const past = (await searchParams).tab === "past",
+  const p = await searchParams;
+  const past = p.tab === "past",
     now = new Date().toISOString();
   const rows = (await allMeetings()).filter(
     ({ meeting: m }) =>
@@ -41,14 +42,14 @@ export default async function MeetingsPage({
     <>
       <PageHeader title="Toplantılar" />
       <div className="space-y-4">
-        <Disclosure title="Toplantı planla">
+        <Disclosure title="Toplantı planla" open={!!p.newLead}>
           <ActionForm action={createMeeting} resetOnSave>
             <div className={fields}>
               <Field name="Aday">
                 <select
                   name="leadId"
                   required
-                  defaultValue=""
+                  defaultValue={typeof p.newLead === "string" ? p.newLead : ""}
                   className={inputClass}
                 >
                   <option value="">Aday seçin</option>

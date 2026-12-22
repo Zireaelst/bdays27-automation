@@ -140,6 +140,7 @@ Sponsor, konuşmacı ve topluluk listelerinin kaynağı Google Drive'dır. Panel
 - **Kurulum:** `DRIVE_SPONSORS_SHEET`, `DRIVE_SPEAKERS_SHEET`, `DRIVE_PARTNERS_SHEET` değişkenlerine tablo linkini yazın. Tablo linkle görüntülenebilir olmalı.
 - **Kategoriler:** İlk sütunu `Kurum` (konuşmacıda `Konuşmacı`, toplulukta `Topluluk`) olan ve `Durum` sütunu bulunan her sayfa bir kategoridir. Drive'a eklenen yeni sayfa panelde kendiliğinden çıkar. Diğer sayfalar (Arşiv gibi) okunmaz.
 - **Durum:** Yazıldı ve Hatırlatıldı temas olarak kaydedilir ve takip tarihi oluşturur. Sonrasında Görüşülüyor, Onaylandı veya Reddetti yazılırsa dönüş geldi sayılır.
+- **Pipeline sayfası:** Kayıtlar Durum sütununa göre dizilir: Yazıldı, Haber bekleniyor (Hatırlatıldı, Beklemede), Görüşülüyor, Kesinleşti (Onaylandı), İptal (Reddetti). Yazılacaklar üstte kategori sayılarıyla durur, Yazılmayacak görünmez.
 - **Panelde kalanlar:** Panel notu, görev, toplantı, temas ve sponsorluk tutarı. Drive'dan gelen alanlar panelde değiştirilemez.
 - **Silinen satır:** Kayıt arşive alınır, geçmişi korunur. Satır geri gelirse kayıt da geri gelir.
 - **Koruma:** Tablo okunamazsa veya liste yarıdan fazla azalırsa hiçbir şey değişmez, panelde uyarı çıkar.
