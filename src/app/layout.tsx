@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { getAuthConfig } from "@/lib/auth/config";
 import { verifySession, SESSION_COOKIE } from "@/lib/auth/session";
 import { navCounts } from "@/lib/queries/ops";
+import { syncInfo } from "@/lib/queries/sheets";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -38,7 +39,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col md:flex-row bg-background text-foreground">
-        {signedIn && <Sidebar counts={await navCounts()} />}
+        {signedIn && (
+          <Sidebar counts={await navCounts()} sync={await syncInfo()} />
+        )}
         <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">{children}</main>
       </body>
     </html>

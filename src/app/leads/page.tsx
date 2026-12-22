@@ -6,6 +6,7 @@ import { BulkSelection } from "@/components/leads/selection";
 import {
   selectRows,
   param,
+  queryLink,
   urgencyLabels,
   type Params,
 } from "@/components/leads/filter";
@@ -18,6 +19,9 @@ import {
 } from "@/lib/domain/constants";
 import { getLeadRows, listMembers } from "@/lib/queries/leads";
 
+/** With ~1800 records the full table is several MB; show it in pages. */
+const PAGE_SIZE = 150;
+
 export default async function Page({
   searchParams,
 }: {
@@ -25,7 +29,13 @@ export default async function Page({
 }) {
   const p = await searchParams,
     all = await getLeadRows(),
-    rows = selectRows(all, p);
+    found = selectRows(all, p);
+  const pages = Math.max(1, Math.ceil(found.length / PAGE_SIZE));
+  const page = Math.min(
+    pages,
+    Math.max(1, Math.trunc(Number(param(p, "page"))) || 1),
+  );
+  const rows = found.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const tags = [...new Set(all.flatMap((r) => r.lead.tags))].sort((a, b) =>
     a.localeCompare(b, "tr"),
   );
@@ -50,7 +60,7 @@ export default async function Page({
     <>
       <PageHeader
         title="Tüm kayıtlar"
-        subtitle={rows.length + " kayıt"}
+        subtitle={found.length + " kayıt"}
         actions={
           <Link className={linkButton} href="/leads/new">
             + Yeni kayıt
@@ -104,6 +114,32 @@ export default async function Page({
       >
         <LeadTable rows={rows} params={p} selectable />
       </BulkSelection>
+      {pages > 1 && (
+        <nav
+          aria-label="Sayfalar"
+          className="mt-3 flex items-center gap-4 text-sm"
+        >
+          <span className="opacity-65">
+            Sayfa {page} / {pages}
+          </span>
+          {page > 1 && (
+            <Link
+              className="underline"
+              href={queryLink("/leads", p, { page: String(page - 1) })}
+            >
+              Önceki
+            </Link>
+          )}
+          {page < pages && (
+            <Link
+              className="underline"
+              href={queryLink("/leads", p, { page: String(page + 1) })}
+            >
+              Sonraki
+            </Link>
+          )}
+        </nav>
+      )}
     </>
   );
 }

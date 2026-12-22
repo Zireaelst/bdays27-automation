@@ -7,8 +7,9 @@ import {
   SETTING_KEYS as K,
   stagesFor,
   WON_STAGES,
-  SPONSOR_TYPES,
+  SPONSOR_TYPE_LABELS,
   type Channel,
+  type SponsorType,
   type Stage,
 } from "@/lib/domain/constants";
 import {
@@ -40,6 +41,7 @@ export async function dashboard(now = new Date()) {
       kind: leads.kind,
       stage: leads.stage,
       sponsorType: leads.sponsorType,
+      sheetTab: leads.sheetTab,
       ownerId: leads.ownerId,
       lastContactAt: leads.lastContactAt,
       lastReplyAt: leads.lastReplyAt,
@@ -92,17 +94,26 @@ export async function dashboard(now = new Date()) {
       mix[channel]++;
     }
   }
-  const sponsorTypes = [...SPONSOR_TYPES, null].map((type) => {
-    const group = roster.filter(
-      (r) => r.kind !== "speaker" && (r.sponsorType ?? null) === type,
-    );
-    return {
-      type,
+  // Drive category when the record comes from the sheet, else the type picked in the panel.
+  const categories = Map.groupBy(
+    roster.filter((r) => r.kind === "sponsor"),
+    (r) => r.sheetTab ?? r.sponsorType,
+  );
+  const sponsorTypes = [...categories]
+    .map(([type, group]) => ({
+      label: type
+        ? (SPONSOR_TYPE_LABELS[type as SponsorType] ?? type)
+        : "Türü belirtilmemiş",
+      href: !type
+        ? null
+        : group[0].sheetTab
+          ? "/pipeline/sponsor?tab=" + encodeURIComponent(type)
+          : "/leads?sponsorType=" + type,
       total: group.length,
       contacted: group.filter((r) => r.lastContactAt).length,
       won: group.filter((r) => WON_STAGES.includes(r.stage as Stage)).length,
-    };
-  });
+    }))
+    .sort((a, b) => b.total - a.total);
   return {
     today,
     book,

@@ -2,7 +2,6 @@ import {
   CHANNELS,
   CHANNEL_LABELS,
   LEAD_KIND_LABELS,
-  SPONSOR_TYPE_LABELS,
   STAGE_LABELS,
 } from "@/lib/domain/constants";
 import Link from "next/link";
@@ -31,23 +30,19 @@ export function Charts({
     total = weeks.reduce((s, w) => s + w.total, 0);
   return (
     <>
-      <Panel title="Sponsor türlerine göre">
+      <Panel title="Sponsor kategorileri">
         <dl className="grid gap-x-8 gap-y-2 md:grid-cols-2">
           {sponsorTypes
-            .filter((t) => t.total > 0)
-            .map(({ type, total, contacted, won }) => (
-              <div key={type ?? "none"}>
+            .map(({ label, href, total, contacted, won }) => (
+              <div key={label}>
                 <div className="flex justify-between gap-2 text-xs">
                   <dt>
-                    {type ? (
-                      <Link
-                        className="hover:underline"
-                        href={"/leads?sponsorType=" + type}
-                      >
-                        {SPONSOR_TYPE_LABELS[type]}
+                    {href ? (
+                      <Link className="hover:underline" href={href}>
+                        {label}
                       </Link>
                     ) : (
-                      "Türü belirtilmemiş"
+                      label
                     )}
                   </dt>
                   <dd className="tabular-nums">

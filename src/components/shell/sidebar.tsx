@@ -6,6 +6,7 @@ import { LogoutButton } from "@/components/auth/logout-button";
 import { NAV } from "./nav";
 import { CommandPalette } from "./command-palette";
 import { Modal } from "./modal";
+import { SyncStatus, type SyncInfo } from "@/components/sheets/sync-status";
 import "./shell.css";
 
 type Counts = { followUps: number; overdueTasks: number };
@@ -63,7 +64,7 @@ function Brand() {
     </div>
   );
 }
-function Shell({ pathname, counts }: { pathname: string; counts: Counts }) {
+function Shell({ pathname, counts, sync }: { pathname: string; counts: Counts; sync: SyncInfo | null }) {
   const [overlay, setOverlay] = useState<"drawer" | "search" | null>(null);
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
@@ -96,6 +97,11 @@ function Shell({ pathname, counts }: { pathname: string; counts: Counts }) {
         >
           Ara <kbd className="text-xs opacity-60">⌘ / Ctrl K</kbd>
         </button>
+        {sync && (
+          <div className="mb-4">
+            <SyncStatus info={sync} />
+          </div>
+        )}
         <Navigation pathname={pathname} counts={counts} />
       </aside>
       <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-black/10 bg-background px-4 py-2 dark:border-white/10 md:hidden">
@@ -131,13 +137,18 @@ function Shell({ pathname, counts }: { pathname: string; counts: Counts }) {
               Kapat
             </button>
           </div>
+          {sync && (
+            <div className="mb-4">
+              <SyncStatus info={{ ...sync, stale: false }} />
+            </div>
+          )}
           <Navigation pathname={pathname} counts={counts} close={() => setOverlay(null)} />
         </Modal>
       )}
     </>
   );
 }
-export function Sidebar({ counts }: { counts: Counts }) {
+export function Sidebar({ counts, sync }: { counts: Counts; sync: SyncInfo | null }) {
   const pathname = usePathname();
-  return pathname === "/login" ? null : <Shell key={pathname} pathname={pathname} counts={counts} />;
+  return pathname === "/login" ? null : <Shell key={pathname} pathname={pathname} counts={counts} sync={sync} />;
 }

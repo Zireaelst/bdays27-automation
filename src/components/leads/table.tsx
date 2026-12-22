@@ -93,6 +93,7 @@ export function LeadTable({
                 >
                   <Link
                     href={queryLink(path, params, {
+                      page: "",
                       sort: k,
                       dir: active && params.dir !== "desc" ? "desc" : "asc",
                     })}

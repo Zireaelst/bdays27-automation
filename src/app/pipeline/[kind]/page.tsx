@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
   PageHeader,
   Badge,
@@ -33,9 +33,24 @@ import {
 import { daysSince } from "@/lib/domain/followup";
 import { getSetting } from "@/lib/services/core";
 import { getLeadRows, listMembers } from "@/lib/queries/leads";
+import { getSheetRows, type SheetKind } from "@/lib/queries/sheets";
+import { selectSheet } from "@/components/sheets/select";
+import { SheetView } from "@/components/sheets/view";
+import { sheetUrl } from "@/lib/sync/fetch";
 
 /** A board with ~1000 cards per column is unusable and slow; the table view shows everything. */
 const CARD_LIMIT = 100;
+const SHEET_TITLES: Record<LeadKind, string> = {
+  sponsor: "Sponsorlar",
+  speaker: "Konuşmacılar",
+  partner: "Topluluk partnerleri",
+  media: "Medya",
+};
+const SHEET_SOURCE = {
+  sponsor: "sponsors",
+  speaker: "speakers",
+  partner: "partners",
+} as const;
 const dots = {
   overdue: "bg-red-500",
   today: "bg-amber-500",
@@ -56,6 +71,72 @@ export default async function Page({
   const kind = raw as LeadKind,
     path = "/pipeline/" + kind,
     table = p.view === "table";
+  const kindNav = (
+    <nav aria-label="Pipeline türü" className="mb-4 flex flex-wrap gap-2">
+      {LEAD_KINDS.map((k) => (
+        <Link
+          key={k}
+          href={"/pipeline/" + k}
+          aria-current={k === kind ? "page" : undefined}
+          className={
+            "rounded-md px-3 py-1.5 text-sm " +
+            (k === kind
+              ? "bg-foreground text-background"
+              : "border border-current/10")
+          }
+        >
+          {LEAD_KIND_LABELS[k]}
+        </Link>
+      ))}
+    </nav>
+  );
+  // Kinds that live in Drive are shown the way the sheet is organised: tab by tab.
+  const sheet = await getSheetRows(kind);
+  if (sheet.rows.length) {
+    const query = {
+      tab: param(p, "tab"),
+      status: param(p, "status"),
+      type: param(p, "type"),
+      q: param(p, "q"),
+      page: param(p, "page"),
+    };
+    const view = selectSheet(sheet.rows, query, sheet.tabOrder);
+    const source = SHEET_SOURCE[kind as SheetKind];
+    const url = source && sheetUrl(source);
+    return (
+      <>
+        <PageHeader
+          title={SHEET_TITLES[kind]}
+          subtitle={sheet.rows.length + " kayıt · Drive'daki tabloyla aynı"}
+          actions={
+            url && (
+              <a
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-md border border-current/15 px-3 py-1.5 text-sm"
+              >
+                Drive&apos;da aç
+              </a>
+            )
+          }
+        />
+        {kindNav}
+        {sheet.manual > 0 && (
+          <p className="mb-3 text-sm opacity-70">
+            {sheet.manual} kayıt yalnızca panelde var, Drive&apos;da yok.{" "}
+            <Link className="underline" href={"/leads?kind=" + kind}>
+              Tüm kayıtlarda gör
+            </Link>
+          </p>
+        )}
+        <SheetView path={path} query={{ ...query, tab: view.tab }} view={view} />
+      </>
+    );
+  }
+  // The media list is a tab of the sponsor sheet.
+  if (kind === "media" && (await getSheetRows("sponsor")).rows.length)
+    redirect("/pipeline/sponsor?tab=Medya");
   const all = await getLeadRows(kind);
   const rows = selectRows(all, {
     owner: p.owner,
@@ -174,23 +255,7 @@ export default async function Page({
         title={LEAD_KIND_LABELS[kind] + " pipeline"}
         subtitle={rows.length + " aktif kayıt"}
       />
-      <nav aria-label="Pipeline türü" className="mb-4 flex flex-wrap gap-2">
-        {LEAD_KINDS.map((k) => (
-          <Link
-            key={k}
-            href={"/pipeline/" + k}
-            aria-current={k === kind ? "page" : undefined}
-            className={
-              "rounded-md px-3 py-1.5 text-sm " +
-              (k === kind
-                ? "bg-foreground text-background"
-                : "border border-current/10")
-            }
-          >
-            {LEAD_KIND_LABELS[k]}
-          </Link>
-        ))}
-      </nav>
+      {kindNav}
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <form className="flex flex-wrap items-end gap-2">
           <label className="grid w-48 gap-1 text-xs font-medium">

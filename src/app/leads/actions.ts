@@ -110,6 +110,11 @@ export async function bulkUpdate(raw: BulkInput): Promise<string> {
       .from(leads)
       .where(inArray(leads.id, input.ids));
     if (rows.length !== input.ids.length) throw new Error("Kayıt bulunamadı.");
+    // Notes and tasks are the panel's; everything these actions change is Drive's.
+    if (rows.some((r) => r.sheetKey) && input.action !== "sponsorType")
+      throw new Error(
+        "Seçimde Drive'dan gelen kayıt var. Bu değişikliği Drive'da yapın.",
+      );
     if (input.action === "stage" && !sharedKind(rows))
       throw new Error(
         "Aşama yalnızca aynı türdeki kayıtlarda değiştirilebilir.",

@@ -107,6 +107,7 @@ Boş (demo verisiz) başlamak için `npm run db:reset` yerine `npm run db:migrat
 | `DIGEST_EMAIL_FROM` | Özetin gönderen adresi | E-posta özeti kapalı |
 | `CRON_SECRET` | `/api/cron/*` uçlarını korur | Cron uçları kapalı |
 | `APP_URL` | Bildirimlerdeki linklerin kök adresi | Link eklenmez |
+| `DRIVE_*_SHEET` | Drive'daki listelerin linkleri (aşağıda) | O liste eşitlenmez |
 | `DATABASE_URL` | Supabase Postgres bağlantısı ("Transaction pooler", port 6543) | Lokal PGlite (`data/pglite`) |
 | `DATABASE_URL_DIRECT` | Migration için ayrı bağlantı (opsiyonel, "Session pooler") | `DATABASE_URL` kullanılır |
 
@@ -130,6 +131,18 @@ Boş (demo verisiz) başlamak için `npm run db:reset` yerine `npm run db:migrat
 ## Giriş
 
 `APP_PASSWORD` ayarlıysa tüm sayfalar `/login` arkasındadır; oturum 30 gün sürer. Aynı yerden 15 dakikada 5 hatalı şifre o adresi 15 dakika kilitler; her yerden toplam saatte 100 hatalı deneme girişi 1 saat kapatır. Vercel'de `APP_PASSWORD` yoksa panel hiç açılmaz. Sayfalar arama motorlarına kapalıdır (`X-Robots-Tag: noindex`). Şifreyi değiştirmek açık oturumları kapatır. `/api/telegram/webhook` ve `/api/cron/*` oturum istemez, kendi gizli değerleriyle korunur.
+
+## Drive senkronu (tek yönlü)
+
+Sponsor, konuşmacı ve topluluk listelerinin kaynağı Google Drive'dır. Panel tabloları okur, Drive'a hiçbir şey yazmaz.
+
+- **Ne zaman:** Panel açıldığında veri 5 dakikadan eskiyse, soldaki **Eşitle** düğmesine basınca ve her sabahki özetten önce.
+- **Kurulum:** `DRIVE_SPONSORS_SHEET`, `DRIVE_SPEAKERS_SHEET`, `DRIVE_PARTNERS_SHEET` değişkenlerine tablo linkini yazın. Tablo linkle görüntülenebilir olmalı.
+- **Kategoriler:** İlk sütunu `Kurum` (konuşmacıda `Konuşmacı`, toplulukta `Topluluk`) olan ve `Durum` sütunu bulunan her sayfa bir kategoridir. Drive'a eklenen yeni sayfa panelde kendiliğinden çıkar. Diğer sayfalar (Arşiv gibi) okunmaz.
+- **Durum:** Yazıldı ve Hatırlatıldı temas olarak kaydedilir ve takip tarihi oluşturur. Sonrasında Görüşülüyor, Onaylandı veya Reddetti yazılırsa dönüş geldi sayılır.
+- **Panelde kalanlar:** Panel notu, görev, toplantı, temas ve sponsorluk tutarı. Drive'dan gelen alanlar panelde değiştirilemez.
+- **Silinen satır:** Kayıt arşive alınır, geçmişi korunur. Satır geri gelirse kayıt da geri gelir.
+- **Koruma:** Tablo okunamazsa veya liste yarıdan fazla azalırsa hiçbir şey değişmez, panelde uyarı çıkar.
 
 ## Google Sheet'ten veri aktarma
 

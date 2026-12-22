@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader, Button, Badge } from "@/components/ui/primitives";
 import { ProfileFields } from "@/components/leads/profile";
-import { Select, Disclosure, Panel } from "@/components/leads/fields";
+import { Area, Select, Disclosure, Panel } from "@/components/leads/fields";
 import { People, Engagement, FollowUp } from "@/components/leads/engagement";
 import {
   Sponsorship,
@@ -24,6 +24,9 @@ import {
   type LeadKind,
   type Priority,
 } from "@/lib/domain/constants";
+import { SheetPanel, StatusPill } from "@/components/sheets/view";
+import { sheetUrl } from "@/lib/sync/fetch";
+import type { SheetSource } from "@/lib/sync/parse";
 import { archiveLead, setStage, updateLead } from "./actions";
 
 export default async function Page({
@@ -61,6 +64,7 @@ export default async function Page({
         <Link href={"/pipeline/" + kind}>
           <Badge tone="violet">{LEAD_KIND_LABELS[kind]}</Badge>
         </Link>
+        {l.sheetStatus && <StatusPill status={l.sheetStatus} />}
         <Badge>{owner}</Badge>
         <Badge tone={l.priority === "high" ? "amber" : "neutral"}>
           {PRIORITY_LABELS[l.priority as Priority]} öncelik
@@ -71,6 +75,14 @@ export default async function Page({
         ))}
       </div>
       <div className="mb-5 space-y-3">
+        {l.sheetKey && l.sheetFields && (
+          <SheetPanel
+            tab={l.sheetTab ?? ""}
+            fields={l.sheetFields}
+            url={sheetUrl(l.sheetKey.split("|")[0] as SheetSource)}
+          />
+        )}
+        {!l.sheetKey && (
         <form
           action={setStage.bind(null, l.id)}
           className="flex items-end gap-2"
@@ -85,12 +97,33 @@ export default async function Page({
           />
           <Button variant="secondary">Aşamayı güncelle</Button>
         </form>
-        {l.notes && <p className="whitespace-pre-line text-sm">{l.notes}</p>}
-        <Disclosure title="Kaydı düzenle">
+        )}
+        {l.notes &&
+          (l.sheetKey ? (
+            <Disclosure title="Panel notu">
+              <p className="whitespace-pre-line text-sm">{l.notes}</p>
+            </Disclosure>
+          ) : (
+            <p className="whitespace-pre-line text-sm">{l.notes}</p>
+          ))}
+        <Disclosure title={l.sheetKey ? "Panel notunu düzenle" : "Kaydı düzenle"}>
           <form action={updateLead.bind(null, l.id)} className="space-y-3">
-            <ProfileFields lead={l} members={members} />
+            {l.sheetKey ? (
+              <>
+                <Select
+                  name="priority"
+                  label="Öncelik"
+                  options={PRIORITY_LABELS}
+                  defaultValue={l.priority}
+                />
+                <Area name="notes" label="Panel notu" rows={6} defaultValue={l.notes ?? ""} />
+              </>
+            ) : (
+              <ProfileFields lead={l} members={members} />
+            )}
             <Button>Değişiklikleri kaydet</Button>
           </form>
+          {!l.sheetKey && (
           <form
             action={archiveLead.bind(null, l.id, !l.archived)}
             className="mt-3"
@@ -99,6 +132,7 @@ export default async function Page({
               {l.archived ? "Arşivden çıkar" : "Kaydı arşivle"}
             </Button>
           </form>
+          )}
         </Disclosure>
       </div>
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">

@@ -83,11 +83,10 @@ async function apply(
 ): Promise<ImportReport> {
   const members = await db.select().from(teamMembers);
   const key = (kind: string, name: string) => `${kind}:${nameKey(name)}`;
-  const existing = new Map(
-    (await db.select().from(leads).orderBy(leads.id)).map((l) => [
-      key(l.kind, l.name),
-      l.id,
-    ]),
+  const current = await db.select().from(leads).orderBy(leads.id);
+  const existing = new Map(current.map((l) => [key(l.kind, l.name), l.id]));
+  const sheetOwned = new Set(
+    current.filter((l) => l.sheetKey).map((l) => l.id),
   );
   const seenInFile = new Set<string>();
 
@@ -116,6 +115,12 @@ async function apply(
       existing.set(k, await createLead(record, db));
       return { ...base, action: "create", messages };
     }
+    if (sheetOwned.has(id))
+      return {
+        ...base,
+        action: "skip",
+        messages: ["Drive'dan geliyor, Drive'da güncelleyin", ...messages],
+      };
     if (mode === "skip")
       return {
         ...base,

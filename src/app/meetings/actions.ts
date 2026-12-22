@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { leads, meetings } from "@/lib/db/schema";
-import { changeStage, logActivity } from "@/lib/services/core";
+import { changeStage, SHEET_OWNED, logActivity } from "@/lib/services/core";
 import {
   id,
   InputError,
@@ -112,6 +112,7 @@ export async function advanceLead(form: FormData) {
       )
     )
       throw new InputError("Adayın aşaması artık uygun değil.");
+    if (lead.sheetKey) throw new InputError(SHEET_OWNED);
     await changeStage(lead.id, "meeting", tx);
   });
 }

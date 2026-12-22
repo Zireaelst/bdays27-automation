@@ -31,6 +31,7 @@ import {
   refreshLeadDerived,
   logActivity,
   nowIso,
+  SHEET_OWNED,
 } from "@/lib/services/core";
 import {
   leadSchema,
@@ -46,8 +47,11 @@ import {
 
 export async function updateLead(id: number, f: FormData) {
   await requireAuth();
-  const patch = leadSchema.parse(values(f));
-  await mutate(id, async (_lead, tx) => {
+  await mutate(id, async (lead, tx) => {
+    // Drive owns the rest of a synced record.
+    const patch = lead.sheetKey
+      ? leadSchema.pick({ priority: true, notes: true }).parse(values(f))
+      : leadSchema.parse(values(f));
     await tx
       .update(leads)
       .set({ ...patch, updatedAt: nowIso() })
@@ -65,7 +69,8 @@ export async function updateLead(id: number, f: FormData) {
 }
 export async function archiveLead(id: number, archived: boolean) {
   await requireAuth();
-  await mutate(id, async (_lead, tx) => {
+  await mutate(id, async (lead, tx) => {
+    if (lead.sheetKey) throw new Error(SHEET_OWNED);
     await tx
       .update(leads)
       .set({ archived: z.boolean().parse(archived) })

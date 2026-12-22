@@ -60,6 +60,12 @@ export const leads = pgTable(
     nextFollowUpAt: text("next_follow_up_at"), // null when closed or never contacted
     followUpSnoozedUntil: text("follow_up_snoozed_until"),
     archived: boolean("archived").notNull().default(false),
+    // Filled by the Drive sync only (src/lib/sync). sheetKey set → the row is owned by the sheet.
+    sheetKey: text("sheet_key").unique(),
+    sheetTab: text("sheet_tab"), // tab name = category
+    sheetRow: integer("sheet_row"), // row number, keeps the sheet's order
+    sheetStatus: text("sheet_status"), // "Durum" exactly as written in the sheet
+    sheetFields: jsonb("sheet_fields").$type<[header: string, value: string][]>(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -85,6 +91,7 @@ export const contacts = pgTable("contacts", {
   linkedin: text("linkedin"),
   x: text("x"),
   isPrimary: boolean("is_primary").notNull().default(false),
+  fromSheet: boolean("from_sheet").notNull().default(false), // managed by the Drive sync
   notes: text("notes"),
   createdAt: createdAt(),
 });

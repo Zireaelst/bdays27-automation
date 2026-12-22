@@ -9,9 +9,9 @@ export async function moveCard(id: number, kind: string, stage: string) {
   await requireAuth();
   const k = z.enum(LEAD_KINDS).parse(kind);
   const next = z.enum(stagesFor(k) as readonly Stage[]).parse(stage);
-  mutate(id, (lead) => {
+  await mutate(id, async (lead, tx) => {
     if (lead.kind !== k || lead.archived)
       throw new Error("Bu kayıt panoda taşınamaz.");
-    changeStage(id, next);
+    await changeStage(id, next, tx);
   });
 }

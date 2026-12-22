@@ -181,6 +181,7 @@ export async function recordTouchpoint(
     .limit(1);
   if (
     lead &&
+    !lead.sheetKey && // the stage of a Drive record only changes in Drive
     input.autoAdvance !== false &&
     input.direction === "outbound" &&
     ["target", "first_contact", "invited"].includes(lead.stage)
@@ -201,10 +202,14 @@ export async function recordTouchpoint(
   return tp;
 }
 
+export const SHEET_OWNED =
+  "Bu kayıt Drive'dan geliyor. Durumu Drive'daki tabloda değiştirin.";
+
 export async function changeStage(
   leadId: number,
   stage: Stage,
   db: DB = defaultDb,
+  { fromSheet = false } = {},
 ) {
   const [lead] = await db
     .select()
@@ -215,6 +220,7 @@ export async function changeStage(
   if (!stagesFor(lead.kind as LeadKind).includes(stage))
     throw new Error(`Stage ${stage} invalid for ${lead.kind}`);
   if (lead.stage === stage) return lead;
+  if (lead.sheetKey && !fromSheet) throw new Error(SHEET_OWNED);
   await db
     .update(leads)
     .set({ stage, updatedAt: nowIso() })

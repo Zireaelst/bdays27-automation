@@ -1,6 +1,7 @@
 import { sendOverdueTaskAlert } from "@/lib/notify/alerts";
 import { secretMatches } from "@/lib/notify/auth";
 import { sendDailyDigest } from "@/lib/notify/send";
+import { syncFromDrive, syncSources } from "@/lib/sync";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,9 @@ export async function GET(request: Request) {
   ) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
+  // The digest should see what was typed into Drive; a failed sync must not stop it.
+  if (syncSources().length)
+    await syncFromDrive().catch((e) => console.error("drive sync failed", e));
   const reports = await sendDailyDigest();
   const taskAlert = await sendOverdueTaskAlert();
   const failed =

@@ -22,6 +22,13 @@
       "when": 1797277949729,
       "tag": "0002_sponsor_type",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797961741610,
+      "tag": "0003_drive_sync",
+      "breakpoints": true
     }
   ]
 }
